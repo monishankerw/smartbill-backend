@@ -64,6 +64,10 @@ public class UserAccount extends BaseEntity {
     @Column(name = "password_changed_at", nullable = false)
     private Instant passwordChangedAt;
 
+    /** False until an invited person chooses a password. */
+    @Column(name = "password_set", nullable = false)
+    private boolean passwordSet = true;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "auth_user_roles", joinColumns = @JoinColumn(name = "user_id"))
     @Enumerated(EnumType.STRING)
@@ -90,6 +94,51 @@ public class UserAccount extends BaseEntity {
         this.emailVerified = false;
         this.passwordChangedAt = now;
         this.roles.addAll(roles);
+    }
+
+    /**
+     * An invited staff member. The ID comes from the user service; the password hash is of a random
+     * secret nobody knows, so the account cannot sign in until the invitation is accepted.
+     */
+    public static UserAccount invited(java.util.UUID userId, String tenantId, String email, String phone,
+                                      String fullName, String unusablePasswordHash, Set<SmartBillRole> roles,
+                                      Set<String> shopIds, Instant now) {
+        UserAccount account = new UserAccount(tenantId, email, phone, fullName, unusablePasswordHash, roles, now);
+        account.assignId(userId);
+        account.status = UserStatus.INVITED;
+        account.passwordSet = false;
+        account.shopIds.addAll(shopIds);
+        return account;
+    }
+
+    /** The invitee chose a password: the account becomes active and the e-mail is proven. */
+    public void acceptInvitation(String passwordHash, Instant now) {
+        this.passwordHash = passwordHash;
+        this.passwordChangedAt = now;
+        this.passwordSet = true;
+        this.emailVerified = true;
+        this.status = UserStatus.ACTIVE;
+    }
+
+    /** Replaces roles and shop access as decided by the user service. */
+    public void replaceAccess(Set<SmartBillRole> newRoles, Set<String> newShopIds) {
+        roles.clear();
+        roles.addAll(newRoles);
+        shopIds.clear();
+        shopIds.addAll(newShopIds);
+    }
+
+    /** Enables or disables sign-in; re-enabling an account whose invite is pending keeps it INVITED. */
+    public void setEnabled(boolean enabled) {
+        if (!enabled) {
+            status = UserStatus.DISABLED;
+        } else if (status == UserStatus.DISABLED) {
+            status = passwordSet ? UserStatus.ACTIVE : UserStatus.INVITED;
+        }
+    }
+
+    public boolean isPasswordSet() {
+        return passwordSet;
     }
 
     public boolean isLocked(Instant now) {

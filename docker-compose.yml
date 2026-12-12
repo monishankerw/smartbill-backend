@@ -1,4 +1,4 @@
-# SmartBill local stack: infrastructure (Phases 1-2) and auth-service (Phase 3).
+# SmartBill local stack: infrastructure (Phases 1-2), auth (3), tenant and user services (4).
 #   cp .env.example .env          # then replace every CHANGE_ME value
 #   scripts/generate-jwt-keys.sh  # RSA signing keys for auth-service
 #   docker compose up -d --build
@@ -159,6 +159,64 @@ services:
       mysql:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  tenant-service:
+    build:
+      context: .
+      dockerfile: tenant-service/Dockerfile
+    image: smartbill/tenant-service:local
+    restart: unless-stopped
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      CONFIG_SERVER_USERNAME: ${CONFIG_SERVER_USERNAME}
+      CONFIG_SERVER_PASSWORD: ${CONFIG_SERVER_PASSWORD}
+      CONFIG_FAIL_FAST: "true"
+      EUREKA_USERNAME: ${EUREKA_USERNAME}
+      EUREKA_PASSWORD: ${EUREKA_PASSWORD}
+      EUREKA_HOST: discovery-server
+      MYSQL_HOST: mysql
+      TENANT_DB_PASSWORD: ${TENANT_DB_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JWT_ISSUER_URI: ${JWT_ISSUER_URI:-http://localhost:8081}
+      JWT_JWK_SET_URI: http://auth-service:8081/oauth2/jwks
+    ports:
+      - "127.0.0.1:8082:8082"
+    depends_on:
+      config-server:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  user-service:
+    build:
+      context: .
+      dockerfile: user-service/Dockerfile
+    image: smartbill/user-service:local
+    restart: unless-stopped
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      CONFIG_SERVER_USERNAME: ${CONFIG_SERVER_USERNAME}
+      CONFIG_SERVER_PASSWORD: ${CONFIG_SERVER_PASSWORD}
+      CONFIG_FAIL_FAST: "true"
+      EUREKA_USERNAME: ${EUREKA_USERNAME}
+      EUREKA_PASSWORD: ${EUREKA_PASSWORD}
+      EUREKA_HOST: discovery-server
+      MYSQL_HOST: mysql
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JWT_ISSUER_URI: ${JWT_ISSUER_URI:-http://localhost:8081}
+      JWT_JWK_SET_URI: http://auth-service:8081/oauth2/jwks
+    ports:
+      - "127.0.0.1:8083:8083"
+    depends_on:
+      config-server:
+        condition: service_healthy
+      mysql:
         condition: service_healthy
       kafka:
         condition: service_healthy

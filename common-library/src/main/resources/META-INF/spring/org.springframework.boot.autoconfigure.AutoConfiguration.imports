@@ -1,2 +1,4 @@
 com.smartbill.common.config.SmartBillCommonAutoConfiguration
 com.smartbill.common.config.OutboxAutoConfiguration
+com.smartbill.common.config.TenantJpaAutoConfiguration
+com.smartbill.common.config.MessagingAutoConfiguration

@@ -54,6 +54,9 @@ spring:
       acks: all
       properties:
         enable.idempotence: true
+    listener:
+      # Commit after each record; failed records are retried, then dead-lettered (common-library).
+      ack-mode: record
     consumer:
       auto-offset-reset: earliest
       enable-auto-commit: false

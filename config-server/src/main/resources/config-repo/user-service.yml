@@ -15,5 +15,12 @@ spring:
       group-id: user-service
 
 smartbill:
+  outbox:
+    enabled: true
+  messaging:
+    enabled: true
+  user:
+    topics:
+      replication-factor: ${KAFKA_REPLICATION_FACTOR:1}
   service:
     description: "Users, roles, permissions"

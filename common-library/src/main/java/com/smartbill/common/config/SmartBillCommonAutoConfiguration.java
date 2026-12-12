@@ -50,6 +50,17 @@ public class SmartBillCommonAutoConfiguration {
     }
 
     @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.security.access.AccessDeniedException")
+    static class SecurityExceptionConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        com.smartbill.common.web.SecurityExceptionAdvice smartBillSecurityExceptionAdvice() {
+            return new com.smartbill.common.web.SecurityExceptionAdvice();
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken")
     @ConditionalOnProperty(prefix = "smartbill.common.tenant-filter", name = "enabled", matchIfMissing = true)
     static class TenantFilterConfiguration {

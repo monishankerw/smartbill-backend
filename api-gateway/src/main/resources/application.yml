@@ -139,6 +139,7 @@ smartbill:
       - /api/v1/auth/forgot-password
       - /api/v1/auth/reset-password
       - /api/v1/auth/verify-otp
+      - /api/v1/auth/accept-invitation
       - /oauth2/token
       - /oauth2/jwks
       - /.well-known/**

@@ -13,7 +13,8 @@ public enum RateLimitRule {
     FORGOT_PASSWORD_PER_ACCOUNT("forgot-password-per-account", 3, Duration.ofMinutes(15)),
     FORGOT_PASSWORD_PER_IP("forgot-password-per-ip", 10, Duration.ofHours(1)),
     VERIFY_OTP_PER_IP("verify-otp-per-ip", 20, Duration.ofMinutes(15)),
-    RESET_PASSWORD_PER_IP("reset-password-per-ip", 10, Duration.ofMinutes(15));
+    RESET_PASSWORD_PER_IP("reset-password-per-ip", 10, Duration.ofMinutes(15)),
+    ACCEPT_INVITATION_PER_IP("accept-invitation-per-ip", 10, Duration.ofMinutes(15));
 
     private final String key;
     private final int defaultRequests;

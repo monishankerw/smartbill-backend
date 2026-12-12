@@ -7,7 +7,7 @@ import com.smartbill.auth.ratelimit.AuthRateLimiter;
 import com.smartbill.auth.ratelimit.InMemoryRateLimitStore;
 import com.smartbill.auth.ratelimit.RateLimitRule;
 import com.smartbill.auth.service.InputNormalizer;
-import com.smartbill.auth.service.RolePermissions;
+import com.smartbill.common.security.RolePermissions;
 import com.smartbill.common.exception.BusinessException;
 import com.smartbill.common.exception.ErrorCode;
 import com.smartbill.common.exception.ValidationException;

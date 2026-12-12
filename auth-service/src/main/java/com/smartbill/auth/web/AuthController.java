@@ -5,6 +5,7 @@ import com.smartbill.auth.ratelimit.RateLimitRule;
 import com.smartbill.auth.service.AuthService;
 import com.smartbill.auth.service.ClientInfo;
 import com.smartbill.auth.service.PasswordResetService;
+import com.smartbill.auth.service.StaffAccountService;
 import com.smartbill.auth.service.TokenService;
 import com.smartbill.auth.web.dto.AuthDtos;
 import com.smartbill.auth.web.dto.AuthSessionResponse;
@@ -38,9 +39,11 @@ public class AuthController {
     private final TokenService tokenService;
     private final PasswordResetService passwordResetService;
     private final AuthRateLimiter rateLimiter;
+    private final StaffAccountService staffAccounts;
 
     public AuthController(AuthService authService, TokenService tokenService, PasswordResetService passwordResetService,
-                          AuthRateLimiter rateLimiter) {
+                          AuthRateLimiter rateLimiter, StaffAccountService staffAccounts) {
+        this.staffAccounts = staffAccounts;
         this.authService = authService;
         this.tokenService = tokenService;
         this.passwordResetService = passwordResetService;
@@ -101,6 +104,14 @@ public class AuthController {
                                            HttpServletRequest http) {
         passwordResetService.resetPassword(request, ClientInfo.from(http));
         return ApiResponse.success(null, "Password updated. Please sign in.");
+    }
+
+    /** An invited staff member chooses a password and is signed in. */
+    @PostMapping("/accept-invitation")
+    public ResponseEntity<ApiResponse<AuthSessionResponse>> acceptInvitation(
+            @Valid @RequestBody AuthDtos.AcceptInvitationRequest request, HttpServletRequest http) {
+        return noStore(HttpStatus.OK, ApiResponse.success(
+                staffAccounts.acceptInvitation(request.token(), request.password(), ClientInfo.from(http)), "Welcome"));
     }
 
     @PostMapping("/change-password")

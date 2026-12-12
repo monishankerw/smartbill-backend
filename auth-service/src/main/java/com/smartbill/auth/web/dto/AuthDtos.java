@@ -50,6 +50,11 @@ public final class AuthDtos {
             @NotBlank @Size(max = 128) String password) {
     }
 
+    public record AcceptInvitationRequest(
+            @NotBlank @Size(max = 128) String token,
+            @NotBlank @Size(max = 128) String password) {
+    }
+
     public record ChangePasswordRequest(
             @NotBlank @Size(max = 128) String currentPassword,
             @NotBlank @Size(max = 128) String newPassword) {

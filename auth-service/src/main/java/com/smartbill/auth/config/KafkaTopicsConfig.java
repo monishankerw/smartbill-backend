@@ -13,13 +13,19 @@ import org.springframework.kafka.core.KafkaAdmin;
 public class KafkaTopicsConfig {
 
     @Bean
-    KafkaAdmin.NewTopics authTopics(AuthProperties properties) {
+    KafkaAdmin.NewTopics authTopics(AuthProperties properties,
+                                    @org.springframework.beans.factory.annotation.Value("${spring.application.name}") String app) {
         AuthProperties.Topics topics = properties.getTopics();
         return new KafkaAdmin.NewTopics(
                 topic(topics.getUserRegistered(), topics, null),
                 // OTPs inside: keep for one day only.
                 topic(topics.getPasswordResetRequested(), topics, "86400000"),
-                topic(topics.getPasswordChanged(), topics, null));
+                topic(topics.getPasswordChanged(), topics, null),
+                // Invitation links inside: keep for 7 days (the link lifetime) only.
+                topic(topics.getInvitations(), topics, "604800000"),
+                topic(topics.getCredentials(), topics, null),
+                TopicBuilder.name(com.smartbill.common.messaging.DeadLetterTopics.of(topics.getStaff(), app))
+                        .partitions(1).replicas(topics.getReplicationFactor()).build());
     }
 
     private static NewTopic topic(String name, AuthProperties.Topics topics, String retentionMs) {

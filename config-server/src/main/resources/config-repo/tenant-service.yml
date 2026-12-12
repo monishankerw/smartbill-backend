@@ -15,5 +15,12 @@ spring:
       group-id: tenant-service
 
 smartbill:
+  outbox:
+    enabled: true
+  messaging:
+    enabled: true
+  tenant:
+    topics:
+      replication-factor: ${KAFKA_REPLICATION_FACTOR:1}
   service:
     description: "Tenants, shops, shop settings"

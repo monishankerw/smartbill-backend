@@ -12,6 +12,12 @@ public final class AuthEvents {
     public static final String USER_REGISTERED = "auth.user-registered";
     public static final String PASSWORD_RESET_REQUESTED = "auth.password-reset-requested";
     public static final String PASSWORD_CHANGED = "auth.password-changed";
+    public static final String INVITATION_ISSUED = "auth.invitation-issued";
+    public static final String INVITATION_ACCEPTED = "auth.invitation-accepted";
+    public static final String CREDENTIAL_REJECTED = "auth.credential-rejected";
+    /** Consumed from the user service. */
+    public static final String STAFF_INVITED = "user.staff-invited";
+    public static final String ACCESS_CHANGED = "user.access-changed";
 
     private AuthEvents() {
     }
@@ -27,6 +33,33 @@ public final class AuthEvents {
      */
     public record PasswordResetRequested(String userId, String tenantId, String name, String email, String otp,
                                          Instant expiresAt) {
+    }
+
+    /**
+     * The notification service e-mails the set-password link containing {@code token}. Sensitive
+     * like the reset OTP: restricted topic, short retention.
+     */
+    public record InvitationIssued(String userId, String tenantId, String name, String email, String token,
+                                   Instant expiresAt) {
+    }
+
+    /** Tells the user service the invitee has signed up (staff status becomes ACTIVE). */
+    public record InvitationAccepted(String userId, String tenantId, Instant acceptedAt) {
+    }
+
+    /** Tells the user service the login could not be created; {@code reason} is e.g. EMAIL_TAKEN. */
+    public record CredentialRejected(String userId, String tenantId, String reason, Instant rejectedAt) {
+    }
+
+    /** Payload of {@code user.staff-invited} (version 1). */
+    public record StaffInvited(String userId, String tenantId, String name, String email, String phone,
+                               java.util.List<String> roles, java.util.List<String> shopIds, String invitedBy,
+                               Instant invitedAt) {
+    }
+
+    /** Payload of {@code user.access-changed} (version 1). */
+    public record AccessChanged(String userId, String tenantId, java.util.List<String> roles,
+                                java.util.List<String> shopIds, boolean active, Instant changedAt) {
     }
 
     /** Lets the notification service tell the user their password changed. */

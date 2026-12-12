@@ -13,6 +13,7 @@ import com.smartbill.auth.web.dto.UserProfileResponse;
 import com.smartbill.common.exception.ErrorCode;
 import com.smartbill.common.exception.UnauthorizedException;
 import com.smartbill.common.security.JwtClaimNames;
+import com.smartbill.common.security.RolePermissions;
 import com.smartbill.common.security.SmartBillRole;
 import com.smartbill.common.util.DateTimeUtils;
 import com.smartbill.common.util.IdGenerator;

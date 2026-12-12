@@ -8,24 +8,25 @@ import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreRemove;
 import jakarta.persistence.PreUpdate;
-import org.hibernate.annotations.Filter;
-import org.hibernate.annotations.FilterDef;
-import org.hibernate.annotations.ParamDef;
+import org.hibernate.annotations.TenantId;
 
 /**
- * Superclass for tenant-owned rows. The tenant is stamped from {@link TenantContext} on insert and
- * can never change; writes against another tenant's row are rejected. Reads are isolated by the
- * {@value #TENANT_FILTER} Hibernate filter, which each service enables per request (Phase 3).
+ * Superclass for tenant-owned rows, using Hibernate's discriminator multi-tenancy ({@link TenantId}).
+ * <ul>
+ *   <li>Every query, {@code find} and bulk statement of a session is restricted to that session's
+ *       tenant, which {@link com.smartbill.common.jpa.TenantIdentifierResolver} takes from the verified
+ *       {@link TenantContext} when the session opens; no service code has to remember a filter.</li>
+ *   <li>The tenant is stamped on insert and can never change; writes against another tenant's row
+ *       are rejected.</li>
+ *   <li>Without a tenant context, sessions see no tenant rows at all (fail closed).</li>
+ * </ul>
+ * Consequence: set the tenant context <em>before</em> the transaction starts (the request filter
+ * and {@link com.smartbill.common.messaging.IdempotentEventProcessor} do this).
  */
 @MappedSuperclass
-@FilterDef(name = TenantEntity.TENANT_FILTER,
-        parameters = @ParamDef(name = TenantEntity.TENANT_PARAMETER, type = String.class))
-@Filter(name = TenantEntity.TENANT_FILTER, condition = "tenant_id = :" + TenantEntity.TENANT_PARAMETER)
 public abstract class TenantEntity extends BaseEntity {
 
-    public static final String TENANT_FILTER = "tenantFilter";
-    public static final String TENANT_PARAMETER = "tenantId";
-
+    @TenantId
     @Column(name = "tenant_id", nullable = false, updatable = false, length = 64)
     private String tenantId;
 

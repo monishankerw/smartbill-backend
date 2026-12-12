@@ -1,6 +1,5 @@
-package com.smartbill.auth.service;
+package com.smartbill.common.security;
 
-import com.smartbill.common.security.SmartBillRole;
 
 import java.util.Collection;
 import java.util.EnumMap;
@@ -10,8 +9,8 @@ import java.util.TreeSet;
 
 /**
  * Default permissions granted by each platform role, written into the {@code permissions} claim.
- * Services authorise with {@code hasAuthority('<permission>')}. The user service (Phase 4) may add
- * per-user overrides; these are the defaults.
+ * Services authorise with {@code hasAuthority('<permission>')}. Shared by the auth service (token
+ * claims) and the user service (role catalogue and assignment rules).
  */
 public final class RolePermissions {
 
@@ -46,6 +45,10 @@ public final class RolePermissions {
     }
 
     private RolePermissions() {
+    }
+
+    public static Set<String> forRole(SmartBillRole role) {
+        return DEFAULTS.getOrDefault(role, Set.of());
     }
 
     public static Set<String> forRoles(Collection<SmartBillRole> roles) {

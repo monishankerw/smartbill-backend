@@ -1,0 +1,27 @@
+# tenant-service bootstrap settings; the rest comes from the config server (tenant-service.yml).
+spring:
+  application:
+    name: tenant-service
+  config:
+    import: "optional:configserver:"
+  cloud:
+    config:
+      uri: ${CONFIG_SERVER_URL:http://localhost:8888}
+      username: ${CONFIG_SERVER_USERNAME:}
+      password: ${CONFIG_SERVER_PASSWORD:}
+      fail-fast: ${CONFIG_FAIL_FAST:false}
+
+server:
+  port: ${TENANT_SERVICE_PORT:8082}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never

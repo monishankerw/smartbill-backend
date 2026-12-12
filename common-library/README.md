@@ -5,7 +5,7 @@ and no business logic.
 
 | Package | Contents |
 |---|---|
-| `entity` | `BaseEntity` (UUIDv7 `id` stored as `CHAR(36)`, assignable before persist via `ensureId()`, UTC `createdAt`/`updatedAt`, `createdBy`/`updatedBy`, `@Version`). `TenantEntity` (immutable `tenant_id` stamped from the tenant context, cross-tenant writes rejected, Hibernate filter `tenantFilter` for reads) |
+| `entity` | `BaseEntity` (UUIDv7 `id` stored as `CHAR(36)`, assignable before persist via `ensureId()`, UTC `createdAt`/`updatedAt`, `createdBy`/`updatedBy`, `@Version`). `TenantEntity` (Hibernate `@TenantId`: every query, `find` and bulk statement is limited to the session's tenant; immutable `tenant_id`; cross-tenant writes rejected) |
 | `dto` | `ApiResponse<T>`, `PaginatedResponse<T>` (matches the Angular `Page<T>`), `FieldErrorDetail` |
 | `exception` | `ErrorCode` plus `SmartBillException` and its subclasses `ResourceNotFoundException`, `BusinessException`, `ValidationException`, `DuplicateResourceException`, `UnauthorizedException`, `ForbiddenException` |
 | `web` | `GlobalExceptionHandler` (servlet), `PageResponses` (Spring Data `Page` → `PaginatedResponse`) |
@@ -13,7 +13,9 @@ and no business logic.
 | `tenant` | `TenantContext` (ThreadLocal) and `TenantPrincipal` |
 | `security` | `JwtTenantClaimsExtractor`, `TenantContextFilter`, `SmartBillRole`, `JwtClaimNames`, `SmartBillJwtAuthenticationConverter` (roles → `ROLE_*`, permissions → authorities, scopes → `SCOPE_*`), `JsonSecurityErrorHandlers` (JSON 401/403) |
 | `outbox` | Transactional outbox: `OutboxEventPublisher` (writes in the caller's transaction), `OutboxRelay` (claims rows with `FOR UPDATE SKIP LOCKED`, keeps order, exponential backoff, `FAILED` after max attempts, purges old rows), `KafkaOutboxMessageSender`, `EventEnvelope` |
-| `util` | `IdGenerator` (UUIDv7), `MoneyUtils` (BigDecimal, scale 2, HALF_UP, no `double` overloads), `DateTimeUtils` (UTC, IST day bounds, Indian financial year) |
+| `jpa` | `TenantIdentifierResolver`: session tenant from `TenantContext`. SUPER_ADMIN without a tenant is root (sees all); no context sees nothing |
+| `messaging` | `IdempotentEventProcessor`, `IncomingEventReader`/`IncomingEvent`, `ProcessedEvent`, `DeadLetterTopics`, Kafka `DefaultErrorHandler` (exponential retry, then `<topic>.<app>.DLT`; malformed or invalid events skip the retries) |
+| `util` | `IdGenerator` (UUIDv7), `ContactFormats`, `IndianStates` (GST state codes), `MoneyUtils` (BigDecimal, scale 2, HALF_UP, no `double` overloads), `DateTimeUtils` (UTC, IST day bounds, Indian financial year) |
 
 ## How services use it
 
@@ -32,6 +34,30 @@ Expected JWT claims: `sub` (user ID), `tenant_id` (required unless `SUPER_ADMIN`
 `permissions`, `shop_ids`. Each list claim may be a JSON array or a space- or comma-separated string.
 
 Persistence, servlet and security dependencies are `optional`, so a consumer gets only what it already uses.
+
+## Tenant isolation
+
+`TenantEntity` uses Hibernate's discriminator multi-tenancy. The tenant of a session is fixed when the
+session opens, so the tenant context must be set **before** the transaction starts. In requests,
+`TenantContextFilter` does this. In consumers, `IdempotentEventProcessor` does it, running as
+`TenantPrincipal.system(tenantId)`. Use `TenantContext.callAs(...)` for other background work.
+`TenantContext.requireShopAccess(shopId)` checks a shop against the token.
+
+## Idempotent consumers
+
+Enable with `smartbill.messaging.enabled=true` and include `db/smartbill-common/processed_events.sql`
+in the service's migration. Then:
+
+```java
+@KafkaListener(topics = "...", groupId = "${spring.application.name}")
+public void onMessage(ConsumerRecord<String, String> record) {
+    IncomingEvent event = reader.read(record.value());
+    processor.process("my-service", event, e -> handle(e.payload(MyPayload.class)));
+}
+```
+
+Services must declare the `<topic>.<spring.application.name>.DLT` topics they consume from, because
+the broker never auto-creates topics.
 
 ## Transactional outbox
 

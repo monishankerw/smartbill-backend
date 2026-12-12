@@ -68,6 +68,17 @@ public abstract class BaseEntity {
         return id;
     }
 
+    /**
+     * Uses an ID that was created elsewhere, e.g. the user ID issued by the auth service or the
+     * tenant ID from a registration event. Only allowed before the first save.
+     */
+    protected final void assignId(UUID externalId) {
+        if (id != null && !id.equals(externalId)) {
+            throw new IllegalStateException("ID already assigned");
+        }
+        id = java.util.Objects.requireNonNull(externalId, "externalId");
+    }
+
     /** Assigns a new ID if none is set yet and returns it; lets callers reference the row before flush. */
     public UUID ensureId() {
         if (id == null) {

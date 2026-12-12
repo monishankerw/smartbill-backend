@@ -10,8 +10,8 @@ than a phase of its own.
 | 1 | Parent Maven project + `common-library` | ✅ Done (2026-12-12) |
 | 2 | Infrastructure: `discovery-server`, `config-server`, `api-gateway`, docker-compose | ✅ Done (2026-12-12); Docker parts not run |
 | 3 | Auth Service: Spring Authorization Server, registration, login, password hashing, RSA JWT, JWKS, refresh rotation, logout, forgot password, rate limiting, Flyway, Postman | ✅ Done (2026-12-12); MySQL and Kafka paths not run locally |
-| 4 | Tenant Service + User Service: business registration, shops and branches, owners, managers, cashiers, accountants, role permissions, tenant isolation, shop access, onboarding | ⏭ Next |
-| 5 | Product Service: CRUD, categories, brands, units, SKU, barcode, HSN, GST rates, prices, search, CSV import, Kafka outbox | Planned |
+| 4 | Tenant Service + User Service: business registration, shops and branches, owners, managers, cashiers, accountants, role permissions, tenant isolation, shop access, onboarding | ✅ Done (2026-12-12); MySQL not run locally |
+| 5 | Product Service: CRUD, categories, brands, units, SKU, barcode, HSN, GST rates, prices, search, CSV import, Kafka outbox | ⏭ Next |
 | 6 | Inventory Service: shop-wise stock, in, out, adjust, transfer, history, low-stock alerts, reservations (commit and release), locking, idempotency, consumers, outbox, concurrency tests | Planned |
 | 7 | Billing and POS Service: invoices, GST CGST/SGST/IGST, discounts, numbering, PDF, sales returns, credit notes, price snapshots, reservation + payment Saga | Planned |
 | 8 | Payment Service: cash, UPI, card, bank, credit; provider adapter, webhooks with signature checks, idempotency, status inquiry, refunds, settlement, reconciliation, mock provider | Planned |
@@ -93,7 +93,67 @@ Changes to Phase 1 code made for this phase:
 - Dockerfiles copy the whole reactor (`COPY . .`, filtered by `.dockerignore`), so new modules need
   no Dockerfile edits.
 
+## Phase 4: Tenant Service + User Service ✅
+
+- **tenant-service (8082):**
+  - Onboarding from `auth.user-registered`: the tenant plus a primary shop.
+  - Shops and branches with GST state codes, primary switching and soft deactivation.
+  - `/settings/{key}` with typed validation for the five sections of the client's `AppSettings`.
+  - An onboarding checklist and completion, and a platform tenant list for SUPER_ADMIN.
+- **user-service (8083):**
+  - Staff invitations, role and shop assignment with owner and manager rules, activation and
+    deactivation, self-service profile and a role catalogue.
+  - A shop read model fed by events. Owners automatically get every shop.
+- **auth-service:**
+  - Consumes `user.staff-invited` (invited accounts, a 7-day set-password link) and
+    `user.access-changed` (roles and shops in future tokens; deactivation revokes sessions).
+  - New endpoint `POST /api/v1/auth/accept-invitation`, which the gateway treats as public.
+  - Guard rails stop events from granting SUPER_ADMIN or SHOP_OWNER, changing an owner, or crossing
+    tenants.
+- **Event flow:**
+  - `auth.user-registered` → tenant-service (tenant + shop) and user-service (owner);
+  - `tenant.shop-*` → user-service (owner access);
+  - `user.access-changed` → auth-service (token claims);
+  - `user.staff-invited` → auth-service → `auth.invitation-issued` (notifications, Phase 13) and
+    `auth.credentials` → user-service.
+
+Changes to earlier code:
+
+- **Tenant isolation now uses Hibernate `@TenantId`** instead of a filter each service had to enable.
+  `TenantIdentifierResolver` takes the session tenant from `TenantContext`, so every query, `find`
+  and bulk update is tenant-scoped. SUPER_ADMIN without a tenant is root; no context sees nothing.
+  Tests prove reads by primary key and bulk updates cannot cross tenants.
+- Added to common-library:
+  - idempotent consumers (`processed_events`), a Kafka error handler with exponential retry and
+    per-service DLT (`<topic>.<app>.DLT`), with malformed or invalid events dead-lettered immediately;
+  - `SecurityExceptionAdvice`, so a failed `@PreAuthorize` is a 403 rather than a 500;
+  - `RolePermissions`, moved from auth-service;
+  - `ContactFormats` and `IndianStates` (GST state codes);
+  - `TenantContext.callAs` and `requireShopAccess`; `BaseEntity.assignId` for IDs issued by other
+    services.
+- auth-service migration V3 adds `password_set`, `auth_invitations` and `processed_events`.
+- Compose: tenant-service and user-service. Config server: outbox and messaging enabled per service;
+  Kafka listener `ack-mode: record`.
+
 ## Verification record
+
+**2026-12-12, after Phase 4.** Ran `./mvnw -B clean verify` (OpenJDK 27, Maven 3.9.16 wrapper):
+**BUILD SUCCESS**, 1 min 8 s.
+
+```
+common-library    Tests run: 68, Failures: 0, Errors: 0, Skipped: 0
+discovery-server  Tests run: 2,  Failures: 0, Errors: 0, Skipped: 0
+config-server     Tests run: 19, Failures: 0, Errors: 0, Skipped: 0
+api-gateway       Tests run: 23, Failures: 0, Errors: 0, Skipped: 0
+auth-service      Tests run: 45, Failures: 0, Errors: 0, Skipped: 1
+tenant-service    Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+user-service      Tests run: 9,  Failures: 0, Errors: 0, Skipped: 0
+Total             177 tests: 176 passed, 1 skipped (AuthMySqlContainerTest: Docker not installed)
+```
+
+`TenantKafkaEndToEndTest` ran against a real in-JVM KRaft broker (`@EmbeddedKafka`), so the
+outbox → Kafka → consumer → DLT path is verified locally. Not verified locally: MySQL (no
+Docker), the Redis rate-limit store, and the compose stack and images.
 
 **2026-12-12, after Phase 3.** Ran `./mvnw -B clean verify` from the repository root (OpenJDK 27,
 Maven 3.9.16 wrapper): **BUILD SUCCESS**, 1 min 0 s.
@@ -137,6 +197,11 @@ compiles with `--release 21`, and CI runs JDK 21 with Docker.
 - **Auth session:** register, login and refresh return `{token, tokenType, expiresAt (epoch ms),
   expiresIn, refreshToken, refreshExpiresAt, user}`, which is compatible with the client's
   `AuthSession`. `user` adds `tenantId`, `roles`, `shopIds` and `emailVerified`.
+- **Staff invitations:** `POST /users` takes no password; invitees receive a link and call
+  `POST /auth/accept-invitation {token, password}`. The client's "create user with password" form
+  must change. `DELETE /users/{id}` deactivates the user.
+- **Shops:** use `isPrimary`, `POST /shops/{id}/primary` and `DELETE /shops/{id}` (deactivate). Settings
+  match `AppSettings` key by key; payment modes also accept `CREDIT`.
 - **Role names:** the backend roles are `SUPER_ADMIN`, `SHOP_OWNER`, `MANAGER`, `CASHIER`,
   `ACCOUNTANT` and `INVENTORY_MANAGER`. The client's `OWNER`/`ADMIN` must be mapped to these (Phase 14).
 - **Password reset is stricter than the mock:**
@@ -149,26 +214,20 @@ compiles with `--release 21`, and CI runs JDK 21 with Docker.
 - **Shop header:** `X-Shop-Id` is honoured only for shops in the JWT `shop_ids` claim. CORS allows
   `http://localhost:4200` by default.
 
-## What Phase 4 (Tenant Service + User Service) needs
+## What Phase 5 (Product Service) needs
 
-1. **tenant-service (8082)**
-   - Consume `smartbill.auth.user-registered` through an idempotent consumer with a
-     `processed_events` table and a dead-letter topic, and create the tenant, its business profile
-     (GSTIN, state code) and the primary shop.
-   - Shops and branches CRUD, plus `/api/v1/settings/{key}`.
-   - Emit `tenant.shop-created`.
-2. **user-service (8083)**
-   - Staff users (owner, manager, cashier, accountant, inventory manager), invitations, shop
-     assignments and per-user permission overrides.
-   - Emit `user.access-changed`.
-3. **auth-service consumers**
-   - Apply shop-access and role changes to `auth_user_roles` and `auth_user_shops`, so tokens carry
-     the right `shop_ids`. Today a newly registered owner's token has no shops.
-   - Create staff credentials from user-service invitations.
-4. **Tenant isolation**
-   - A request-scoped aspect that enables `TenantEntity.TENANT_FILTER` from `TenantContext`.
-   - Method security (`@PreAuthorize("hasAuthority('shop:manage')")`) with
-     `SmartBillJwtAuthenticationConverter`.
-   - Cross-tenant access tests.
-5. **Infrastructure:** install Docker so `AuthMySqlContainerTest`, Testcontainers Kafka tests and the
-   compose stack can run locally.
+1. **product-service (8084):** products as `TenantEntity`, unique per tenant by SKU and barcode.
+   - Categories (tree), brands and units (including decimal units such as kg or litre for loose
+     grocery).
+   - HSN code, GST rate (0/5/12/18/28 plus cess), MRP, purchase and selling prices as `BigDecimal`
+     via `MoneyUtils`.
+   - Optional shop-level price overrides.
+   - Search with paging in the client's `Page` shape.
+   - CSV import with row-level error reporting and a size limit.
+2. **Events:** `product.product-created`, `product.product-updated` and `product.price-changed`
+   through the outbox on `smartbill.product.products`. Inventory (Phase 6) and Billing (Phase 7)
+   keep read models of them.
+3. **Authorisation:** `product:read` / `product:write`; shop overrides require shop access.
+4. **Tests:** cross-tenant isolation, SKU and barcode uniqueness, money rounding, a CSV import of a
+   mixed valid/invalid file, and an embedded-Kafka publication test.
+5. **Infrastructure still open:** Docker (MySQL Testcontainers, compose) and JDK 21 locally.

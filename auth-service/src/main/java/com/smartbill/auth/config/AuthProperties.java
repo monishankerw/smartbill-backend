@@ -29,6 +29,16 @@ public class AuthProperties {
     private final PasswordReset passwordReset = new PasswordReset();
     private final RateLimit rateLimit = new RateLimit();
     private final Topics topics = new Topics();
+    /** How long a staff invitation link stays valid. */
+    private Duration invitationTtl = Duration.ofDays(7);
+
+    public Duration getInvitationTtl() {
+        return invitationTtl;
+    }
+
+    public void setInvitationTtl(Duration invitationTtl) {
+        this.invitationTtl = invitationTtl;
+    }
 
     public String getIssuer() {
         return issuer;
@@ -289,6 +299,12 @@ public class AuthProperties {
         private String userRegistered = "smartbill.auth.user-registered";
         private String passwordResetRequested = "smartbill.auth.password-reset-requested";
         private String passwordChanged = "smartbill.auth.password-changed";
+        /** Invitation links for the notification service. */
+        private String invitations = "smartbill.auth.invitations";
+        /** Invitation outcomes for the user service. */
+        private String credentials = "smartbill.auth.credentials";
+        /** Consumed: staff invitations and access changes from the user service. */
+        private String staff = "smartbill.user.staff";
         private int partitions = 3;
         private short replicationFactor = 1;
         /** Create the topics at startup through KafkaAdmin (topics are never auto-created by the broker). */
@@ -316,6 +332,30 @@ public class AuthProperties {
 
         public void setPasswordChanged(String passwordChanged) {
             this.passwordChanged = passwordChanged;
+        }
+
+        public String getInvitations() {
+            return invitations;
+        }
+
+        public void setInvitations(String invitations) {
+            this.invitations = invitations;
+        }
+
+        public String getCredentials() {
+            return credentials;
+        }
+
+        public void setCredentials(String credentials) {
+            this.credentials = credentials;
+        }
+
+        public String getStaff() {
+            return staff;
+        }
+
+        public void setStaff(String staff) {
+            this.staff = staff;
         }
 
         public int getPartitions() {

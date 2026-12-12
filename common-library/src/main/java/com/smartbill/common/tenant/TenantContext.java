@@ -51,6 +51,32 @@ public final class TenantContext {
         return current().map(TenantPrincipal::userId);
     }
 
+    /** Runs {@code action} as {@code principal}, restoring the previous context afterwards. */
+    public static <T> T callAs(TenantPrincipal principal, java.util.function.Supplier<T> action) {
+        TenantPrincipal previous = CURRENT.get();
+        set(principal);
+        try {
+            return action.get();
+        } finally {
+            set(previous);
+        }
+    }
+
+    public static void runAs(TenantPrincipal principal, Runnable action) {
+        callAs(principal, () -> {
+            action.run();
+            return null;
+        });
+    }
+
+    /** Throws 403 SHOP_ACCESS_DENIED unless the caller's token grants {@code shopId}. */
+    public static void requireShopAccess(String shopId) {
+        if (!require().canAccessShop(shopId)) {
+            throw new com.smartbill.common.exception.ForbiddenException(ErrorCode.SHOP_ACCESS_DENIED,
+                    "You do not have access to this shop");
+        }
+    }
+
     public static void clear() {
         CURRENT.remove();
     }

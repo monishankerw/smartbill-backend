@@ -22,6 +22,8 @@ spring:
     enabled: true
   kafka:
     bootstrap-servers: localhost:9
+    listener:
+      auto-startup: false
   security:
     oauth2:
       authorizationserver:
@@ -49,6 +51,8 @@ smartbill:
     enabled: true
     relay:
       enabled: false
+  messaging:
+    enabled: true
   auth:
     issuer: https://auth.test.smartbill
     maintenance-interval: PT24H

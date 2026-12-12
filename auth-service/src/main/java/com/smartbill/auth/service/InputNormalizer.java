@@ -8,7 +8,6 @@ import java.util.regex.Pattern;
 /** Canonical forms for e-mail, Indian mobile numbers and GSTIN, plus the password policy. */
 public final class InputNormalizer {
 
-    private static final Pattern INDIAN_MOBILE = Pattern.compile("^(?:\\+?91|0)?([6-9]\\d{9})$");
     private static final Pattern GSTIN = Pattern.compile("^\\d{2}[A-Z]{5}\\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$");
     public static final int PASSWORD_MIN = 8;
     public static final int PASSWORD_MAX = 128;
@@ -17,20 +16,12 @@ public final class InputNormalizer {
     }
 
     public static String email(String email) {
-        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+        return com.smartbill.common.util.ContactFormats.email(email);
     }
 
-    /** Returns {@code +91XXXXXXXXXX}; accepts spaces, dashes, a leading 0, 91 or +91. */
+    /** Returns {@code +91XXXXXXXXXX}; see {@link com.smartbill.common.util.ContactFormats#indianMobile}. */
     public static String indianMobile(String phone) {
-        if (phone == null || phone.isBlank()) {
-            return null;
-        }
-        String digits = phone.replaceAll("[\\s()-]", "");
-        var matcher = INDIAN_MOBILE.matcher(digits);
-        if (!matcher.matches()) {
-            throw new ValidationException("phone", "Enter a valid 10-digit Indian mobile number");
-        }
-        return "+91" + matcher.group(1);
+        return com.smartbill.common.util.ContactFormats.indianMobile(phone);
     }
 
     public static String gstin(String gstin) {

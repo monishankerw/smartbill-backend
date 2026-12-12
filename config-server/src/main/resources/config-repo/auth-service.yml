@@ -34,6 +34,8 @@ smartbill:
     description: "Authentication, Spring Authorization Server, JWT issuing"
   outbox:
     enabled: true
+  messaging:
+    enabled: true
   auth:
     issuer: ${JWT_ISSUER_URI:http://localhost:8081}
     audience: smartbill-api

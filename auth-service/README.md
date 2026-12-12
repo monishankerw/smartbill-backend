@@ -19,6 +19,7 @@ tokens.
 | POST | `/reset-password` | public | `email` + `resetToken` + `password`. Signs out all sessions |
 | POST | `/change-password` | bearer | `currentPassword` + `newPassword`. Signs out all sessions |
 | GET | `/me` | bearer | Profile |
+| POST | `/accept-invitation` | public | Invited staff: `{token, password}` → session |
 | POST | `/oauth2/token` | client Basic | `client_credentials` for internal services |
 | GET | `/oauth2/jwks`, `/.well-known/oauth-authorization-server` | public | Keys and metadata |
 
@@ -71,6 +72,27 @@ and `name`.
 - **Client IP:** Tomcat's RemoteIpValve (`forward-headers-strategy: native`) trusts `X-Forwarded-For`
   only from private-network proxies such as the gateway.
 
+## Staff logins (Phase 4)
+
+The auth service consumes `smartbill.user.staff` (idempotently; failures dead-letter to
+`smartbill.user.staff.auth-service.DLT`):
+
+- **`user.staff-invited`:**
+  - Creates an `INVITED` account. Its password is an unusable random hash.
+  - Issues a 7-day single-use link token, stored hashed, and emits `auth.invitation-issued` on
+    `smartbill.auth.invitations` for the notification service.
+  - Re-inviting revokes the earlier link.
+  - An e-mail already used by another account is answered with `auth.credential-rejected` (`EMAIL_TAKEN`).
+- **`user.access-changed`:**
+  - Replaces roles and shops, which show up in the next token.
+  - `active=false` disables the account and revokes every session; `true` re-enables it.
+- **`/accept-invitation`:** sets the password, verifies the e-mail, emits `auth.invitation-accepted`
+  and returns a session.
+
+Guard rails: events can never grant `SUPER_ADMIN` or `SHOP_OWNER`, never change an owner's roles,
+and never touch an account of a different tenant. Such events are rejected as malformed and
+dead-lettered.
+
 ## Events (transactional outbox → Kafka)
 
 | Topic | Type | Consumer |
@@ -78,6 +100,8 @@ and `name`.
 | `smartbill.auth.user-registered` | `auth.user-registered` | tenant-service (Phase 4): create the tenant and primary shop |
 | `smartbill.auth.password-reset-requested` | `auth.password-reset-requested` | notification-service: send the OTP |
 | `smartbill.auth.password-changed` | `auth.password-changed` | notification-service: security notice |
+| `smartbill.auth.invitations` | `auth.invitation-issued` | notification-service: e-mail the set-password link (7-day retention) |
+| `smartbill.auth.credentials` | `auth.invitation-accepted`, `auth.credential-rejected` | user-service: staff status |
 
 ## Configuration
 
@@ -98,7 +122,7 @@ Server store). A scheduled job purges expired tokens hourly.
 
 `../mvnw -pl auth-service -am verify`:
 
-- `AuthApiIntegrationTest` (20 tests): H2 in MySQL mode, with the real Flyway migrations and
+- `AuthApiIntegrationTest` (20 tests) and `StaffAccountIntegrationTest` (6 tests): H2 in MySQL mode, with the real Flyway migrations and
   Hibernate schema validation.
 - `RefreshTokenConcurrencyTest`.
 - `UnitTests` (17).

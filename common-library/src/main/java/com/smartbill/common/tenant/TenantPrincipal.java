@@ -30,6 +30,13 @@ public record TenantPrincipal(
         shopIds = shopIds == null ? Set.of() : Set.copyOf(shopIds);
     }
 
+    /** Identity used by background work (event consumers, jobs) acting for one tenant. */
+    public static final String SYSTEM_USER = "system";
+
+    public static TenantPrincipal system(String tenantId) {
+        return new TenantPrincipal(SYSTEM_USER, tenantId, Set.of(), Set.of(), Set.of(), null);
+    }
+
     public boolean hasRole(SmartBillRole role) {
         return roles.contains(role);
     }

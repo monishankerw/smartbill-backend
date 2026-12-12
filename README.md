@@ -4,8 +4,8 @@ Multi-tenant SaaS for Indian grocery and retail shops: billing, inventory, purch
 reports. It is a Maven multi-module Spring Boot microservices system. The Angular client lives in
 `../smartbill-ui`.
 
-**Status:** Phases 1–3 are done: the shared library, the infrastructure services and the auth
-service. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
+**Status:** Phases 1–4 are done: the shared library, the infrastructure services, and the auth,
+tenant and user services. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
 
 ## Stack
 
@@ -27,9 +27,11 @@ service. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
 | [discovery-server](discovery-server/README.md) | 8761 | Eureka registry (HTTP Basic) |
 | [config-server](config-server/README.md) | 8888 | Spring Cloud Config, native backend, one file per service |
 | [api-gateway](api-gateway/README.md) | 8080 | Reactive gateway: routes, JWT validation, CORS, Redis rate limiting |
-| [auth-service](auth-service/README.md) | 8081 | Registration, login, RS256 JWT + JWKS (Spring Authorization Server), refresh rotation, password reset, rate limiting |
+| [auth-service](auth-service/README.md) | 8081 | Registration, login, RS256 JWT + JWKS (Spring Authorization Server), refresh rotation, password reset, staff invitations, rate limiting |
+| [tenant-service](tenant-service/README.md) | 8082 | Tenants, business profile, shops and branches, settings, onboarding |
+| [user-service](user-service/README.md) | 8083 | Staff users, roles and permissions, shop assignment, invitations |
 
-Planned business services and their ports: tenant 8082, user 8083, product 8084,
+Planned business services and their ports: product 8084,
 inventory 8085, billing 8086, customer 8087, supplier 8088, purchase 8089, payment 8090, expense 8091,
 report 8092, subscription 8093, notification 8094, audit 8095.
 
