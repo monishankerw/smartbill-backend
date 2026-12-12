@@ -2336,13 +2336,17 @@
       "name": "Product Service (product-service)",
       "item": [
         {
-          "name": "(planned) POST /products · Add product",
+          "name": "POST /products · Add product",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "X-Request-Id",
                 "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -2356,7 +2360,7 @@
                 "products"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2366,11 +2370,31 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Basmati Rice 1kg\",\n  \"sku\": \"RICE-BAS-1\",\n  \"barcode\": \"8901234567890\",\n  \"unitId\": \"{{unitId}}\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"brandId\": \"{{brandId}}\",\n  \"hsnCode\": \"1006\",\n  \"gstRate\": 5,\n  \"cessRate\": 0,\n  \"mrp\": 130,\n  \"purchasePrice\": 95,\n  \"sellingPrice\": 118,\n  \"priceIncludesTax\": true,\n  \"trackInventory\": true,\n  \"reorderLevel\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('productId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "(planned) GET /products · All products",
+          "name": "GET /products · All products",
           "request": {
             "method": "GET",
             "header": [
@@ -2390,7 +2414,7 @@
                 "products"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2404,7 +2428,7 @@
           }
         },
         {
-          "name": "(planned) GET /products/{id} · Product details",
+          "name": "GET /products/{id} · Product details",
           "request": {
             "method": "GET",
             "header": [
@@ -2425,7 +2449,7 @@
                 "{{productId}}"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2439,13 +2463,17 @@
           }
         },
         {
-          "name": "(planned) PUT /products/{id} · Update product",
+          "name": "PUT /products/{id} · Update product",
           "request": {
             "method": "PUT",
             "header": [
               {
                 "key": "X-Request-Id",
                 "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -2460,7 +2488,7 @@
                 "{{productId}}"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2470,11 +2498,20 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Basmati Rice 1kg\",\n  \"sku\": \"RICE-BAS-1\",\n  \"barcode\": \"8901234567890\",\n  \"unitId\": \"{{unitId}}\",\n  \"hsnCode\": \"1006\",\n  \"gstRate\": 5,\n  \"mrp\": 130,\n  \"purchasePrice\": 95,\n  \"sellingPrice\": 115,\n  \"priceIncludesTax\": true,\n  \"reorderLevel\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "(planned) DELETE /products/{id} · Archive product",
+          "name": "DELETE /products/{id} · Archive product",
           "request": {
             "method": "DELETE",
             "header": [
@@ -2495,7 +2532,7 @@
                 "{{productId}}"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2509,7 +2546,7 @@
           }
         },
         {
-          "name": "(planned) GET /products/search · Search product",
+          "name": "GET /products/search · Search product",
           "request": {
             "method": "GET",
             "header": [
@@ -2530,7 +2567,7 @@
                 "search"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2544,7 +2581,7 @@
           }
         },
         {
-          "name": "(planned) GET /products/barcode/{barcode} · Search by barcode",
+          "name": "GET /products/barcode/{barcode} · Search by barcode",
           "request": {
             "method": "GET",
             "header": [
@@ -2566,7 +2603,7 @@
                 "{{barcode}}"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2580,7 +2617,7 @@
           }
         },
         {
-          "name": "(planned) GET /products/sku/{sku} · Search by SKU",
+          "name": "GET /products/sku/{sku} · Search by SKU",
           "request": {
             "method": "GET",
             "header": [
@@ -2602,7 +2639,7 @@
                 "{{sku}}"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2616,13 +2653,17 @@
           }
         },
         {
-          "name": "(planned) PATCH /products/{id}/status · Product status",
+          "name": "PATCH /products/{id}/status · Product status",
           "request": {
             "method": "PATCH",
             "header": [
               {
                 "key": "X-Request-Id",
                 "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -2638,7 +2679,7 @@
                 "status"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2648,11 +2689,20 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"INACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "(planned) POST /products/import · Bulk product import",
+          "name": "POST /products/import · Bulk product import",
           "request": {
             "method": "POST",
             "header": [
@@ -2673,7 +2723,7 @@
                 "import"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2683,11 +2733,21 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
             }
           }
         },
         {
-          "name": "(planned) GET /products/export · Export products",
+          "name": "GET /products/export · Export products",
           "request": {
             "method": "GET",
             "header": [
@@ -2708,7 +2768,7 @@
                 "export"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2722,7 +2782,7 @@
           }
         },
         {
-          "name": "(planned) POST /products/{id}/images · Upload image",
+          "name": "POST /products/{id}/images · Upload image",
           "request": {
             "method": "POST",
             "header": [
@@ -2744,7 +2804,7 @@
                 "images"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2754,11 +2814,32 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('imageId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "(planned) DELETE /products/{id}/images/{imageId} · Remove image",
+          "name": "DELETE /products/{id}/images/{imageId} · Remove image",
           "request": {
             "method": "DELETE",
             "header": [
@@ -2781,7 +2862,7 @@
                 "{{imageId}}"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2795,13 +2876,17 @@
           }
         },
         {
-          "name": "(planned) POST /categories · Create category",
+          "name": "POST /categories · Create category",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "X-Request-Id",
                 "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -2815,7 +2900,7 @@
                 "categories"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2825,11 +2910,31 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Staples\",\n  \"parentId\": \"\",\n  \"description\": \"Rice, dal, atta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('categoryId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "(planned) GET /categories · All categories",
+          "name": "GET /categories · All categories",
           "request": {
             "method": "GET",
             "header": [
@@ -2849,7 +2954,7 @@
                 "categories"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2863,7 +2968,7 @@
           }
         },
         {
-          "name": "(planned) GET /categories/{id} · Category details",
+          "name": "GET /categories/{id} · Category details",
           "request": {
             "method": "GET",
             "header": [
@@ -2884,7 +2989,7 @@
                 "{{categoryId}}"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2898,13 +3003,17 @@
           }
         },
         {
-          "name": "(planned) PUT /categories/{id} · Update category",
+          "name": "PUT /categories/{id} · Update category",
           "request": {
             "method": "PUT",
             "header": [
               {
                 "key": "X-Request-Id",
                 "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -2919,7 +3028,7 @@
                 "{{categoryId}}"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2929,11 +3038,20 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Staples\",\n  \"description\": \"Rice, dal, atta, oil\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "(planned) DELETE /categories/{id} · Archive category",
+          "name": "DELETE /categories/{id} · Archive category",
           "request": {
             "method": "DELETE",
             "header": [
@@ -2954,7 +3072,7 @@
                 "{{categoryId}}"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2968,13 +3086,17 @@
           }
         },
         {
-          "name": "(planned) POST /brands · Create brand",
+          "name": "POST /brands · Create brand",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "X-Request-Id",
                 "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -2988,7 +3110,7 @@
                 "brands"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2998,11 +3120,31 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"India Gate\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('brandId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "(planned) GET /brands · All brands",
+          "name": "GET /brands · All brands",
           "request": {
             "method": "GET",
             "header": [
@@ -3022,7 +3164,7 @@
                 "brands"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3036,9 +3178,57 @@
           }
         },
         {
-          "name": "(planned) PUT /brands/{id} · Update brand",
+          "name": "PUT /brands/{id} · Update brand",
           "request": {
             "method": "PUT",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/brands/{{brandId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "brands",
+                "{{brandId}}"
+              ]
+            },
+            "description": "Status: ✅ Implemented.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"India Gate\",\n  \"description\": \"Basmati rice\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /brands/{id} · Archive brand",
+          "request": {
+            "method": "DELETE",
             "header": [
               {
                 "key": "X-Request-Id",
@@ -3057,7 +3247,7 @@
                 "{{brandId}}"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3071,48 +3261,17 @@
           }
         },
         {
-          "name": "(planned) DELETE /brands/{id} · Archive brand",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "X-Request-Id",
-                "value": "{{$guid}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/brands/{{brandId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "brands",
-                "{{brandId}}"
-              ]
-            },
-            "description": "Status: Planned (Phase 5).",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "(planned) POST /units · Create unit",
+          "name": "POST /units · Create unit",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "X-Request-Id",
                 "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -3126,7 +3285,7 @@
                 "units"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3136,11 +3295,20 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"CRT\",\n  \"name\": \"Crate\",\n  \"allowDecimal\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "(planned) GET /units · All units",
+          "name": "GET /units · All units",
           "request": {
             "method": "GET",
             "header": [
@@ -3160,7 +3328,7 @@
                 "units"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3171,16 +3339,32 @@
                 }
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pcs = pm.response.json().data.find(u => u.code === 'PCS');",
+                  "if (pcs) pm.collectionVariables.set('unitId', pcs.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "(planned) PUT /units/{id} · Update unit",
+          "name": "PUT /units/{id} · Update unit",
           "request": {
             "method": "PUT",
             "header": [
               {
                 "key": "X-Request-Id",
                 "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -3195,7 +3379,7 @@
                 "{{unitId}}"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3205,11 +3389,20 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"CRT\",\n  \"name\": \"Crate (24)\",\n  \"allowDecimal\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "(planned) DELETE /units/{id} · Archive unit",
+          "name": "DELETE /units/{id} · Archive unit",
           "request": {
             "method": "DELETE",
             "header": [
@@ -3230,7 +3423,44 @@
                 "{{unitId}}"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /products/{id}/images/{imageId} · extension",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products/{{productId}}/images/{{imageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{{productId}}",
+                "images",
+                "{{imageId}}"
+              ]
+            },
+            "description": "Image bytes; the `url` of each image in product responses. `product:read`.\n\nStatus: ✅ Implemented (extension).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9059,7 +9289,7 @@
           }
         },
         {
-          "name": "(planned) POST /internal/v1/products/batch (product-service)",
+          "name": "POST /internal/v1/products/batch (product-service)",
           "request": {
             "method": "POST",
             "header": [
@@ -9070,6 +9300,10 @@
               {
                 "key": "X-Tenant-Id",
                 "value": "{{tenantId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -9084,7 +9318,7 @@
                 "batch"
               ]
             },
-            "description": "Status: Planned (Phase 5).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9094,6 +9328,15 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [\n    \"{{productId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
@@ -9948,6 +10191,26 @@
     },
     {
       "key": "sessionId",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "categoryId",
+      "value": ""
+    },
+    {
+      "key": "brandId",
+      "value": ""
+    },
+    {
+      "key": "unitId",
+      "value": ""
+    },
+    {
+      "key": "imageId",
       "value": ""
     },
     {

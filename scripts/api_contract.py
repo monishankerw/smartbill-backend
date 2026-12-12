@@ -62,6 +62,15 @@ IMPLEMENTED = {
     "PUT /api/v1/users/{id}/shops", "GET /api/v1/users/{id}/roles", "PUT /api/v1/users/{id}/roles",
     "POST /api/v1/roles", "GET /api/v1/roles", "PUT /api/v1/roles/{id}", "DELETE /api/v1/roles/{id}",
     "GET /api/v1/permissions", "PUT /api/v1/roles/{id}/permissions",
+    # product-service (Phase 5)
+    "POST /api/v1/products", "GET /api/v1/products", "GET /api/v1/products/{id}", "PUT /api/v1/products/{id}",
+    "DELETE /api/v1/products/{id}", "GET /api/v1/products/search", "GET /api/v1/products/barcode/{barcode}",
+    "GET /api/v1/products/sku/{sku}", "PATCH /api/v1/products/{id}/status", "POST /api/v1/products/import",
+    "GET /api/v1/products/export", "POST /api/v1/products/{id}/images", "DELETE /api/v1/products/{id}/images/{imageId}",
+    "POST /api/v1/categories", "GET /api/v1/categories", "GET /api/v1/categories/{id}", "PUT /api/v1/categories/{id}",
+    "DELETE /api/v1/categories/{id}", "POST /api/v1/brands", "GET /api/v1/brands", "PUT /api/v1/brands/{id}",
+    "DELETE /api/v1/brands/{id}", "POST /api/v1/units", "GET /api/v1/units", "PUT /api/v1/units/{id}",
+    "DELETE /api/v1/units/{id}", "POST /internal/v1/products/batch",
     # internal
     "POST /internal/v1/auth/accounts", "POST /internal/v1/auth/accounts/{id}/revoke-sessions",
     "POST /internal/v1/tenants", "GET /internal/v1/tenants/{id}/status", "GET /internal/v1/shops/{id}",
@@ -86,6 +95,11 @@ ACCESS = {
     "POST /api/v1/roles": "SHOP_OWNER", "PUT /api/v1/roles/{id}": "SHOP_OWNER", "DELETE /api/v1/roles/{id}": "SHOP_OWNER",
     "PUT /api/v1/roles/{id}/permissions": "SHOP_OWNER",
 }
+for _key in list(IMPLEMENTED):
+    if any(_key.split(" ")[1].startswith(p) for p in ("/api/v1/products", "/api/v1/categories", "/api/v1/brands", "/api/v1/units")):
+        ACCESS[_key] = "`product:read`" if _key.startswith("GET") else "`product:write`"
+
+MULTIPART = {"POST /api/v1/products/import", "POST /api/v1/products/{id}/images"}
 
 IDEMPOTENCY_KEY = re.compile(r"^POST /api/v1/(payments|invoices|sales-returns|inventory|purchases|purchase-returns)"
                              r"|^POST /api/v1/payments/\{id\}/refunds|^POST /api/v1/subscriptions/(checkout|renew)")
@@ -97,6 +111,7 @@ EXTENSIONS = [
     ("POST", "/api/v1/tenants/me/onboarding/complete", "tenant-service", "Complete onboarding (422 lists missing steps). SHOP_OWNER."),
     ("POST", "/api/v1/shops/{id}/primary", "tenant-service", "Make a shop primary (the web client calls this). SHOP_OWNER."),
     ("POST", "/api/v1/users/{id}/resend-invitation", "user-service", "Re-issue an invitation link. `user:manage`."),
+    ("GET", "/api/v1/products/{id}/images/{imageId}", "product-service", "Image bytes; the `url` of each image in product responses. `product:read`."),
     ("POST", "/oauth2/token", "auth-service", "Service-to-service `client_credentials` tokens. Private network only, not routed by the gateway."),
     ("GET", "/oauth2/jwks", "auth-service", "Public signing keys; the gateway and services verify JWTs with them. Private network only."),
 ]
@@ -142,6 +157,21 @@ EXAMPLES = {
                            "permissions": ["inventory:read", "report:read"]},
     "PUT /api/v1/roles/{id}": {"name": "Stock Auditor", "description": "Reads stock and reports"},
     "PUT /api/v1/roles/{id}/permissions": {"permissions": ["inventory:read", "report:read", "product:read"]},
+    "POST /api/v1/products": {"name": "Basmati Rice 1kg", "sku": "RICE-BAS-1", "barcode": "8901234567890",
+                              "unitId": "{{unitId}}", "categoryId": "{{categoryId}}", "brandId": "{{brandId}}",
+                              "hsnCode": "1006", "gstRate": 5, "cessRate": 0, "mrp": 130, "purchasePrice": 95,
+                              "sellingPrice": 118, "priceIncludesTax": True, "trackInventory": True, "reorderLevel": 10},
+    "PUT /api/v1/products/{id}": {"name": "Basmati Rice 1kg", "sku": "RICE-BAS-1", "barcode": "8901234567890",
+                                  "unitId": "{{unitId}}", "hsnCode": "1006", "gstRate": 5, "mrp": 130,
+                                  "purchasePrice": 95, "sellingPrice": 115, "priceIncludesTax": True, "reorderLevel": 10},
+    "PATCH /api/v1/products/{id}/status": {"status": "INACTIVE"},
+    "POST /api/v1/categories": {"name": "Staples", "parentId": "", "description": "Rice, dal, atta"},
+    "PUT /api/v1/categories/{id}": {"name": "Staples", "description": "Rice, dal, atta, oil"},
+    "POST /api/v1/brands": {"name": "India Gate"},
+    "PUT /api/v1/brands/{id}": {"name": "India Gate", "description": "Basmati rice"},
+    "POST /api/v1/units": {"code": "CRT", "name": "Crate", "allowDecimal": False},
+    "PUT /api/v1/units/{id}": {"code": "CRT", "name": "Crate (24)", "allowDecimal": False},
+    "POST /internal/v1/products/batch": {"ids": ["{{productId}}"]},
     "POST /internal/v1/auth/accounts": {"userId": "{{userId}}", "name": "Meera", "email": "meera@example.com",
                                         "roles": ["CASHIER"], "shopIds": ["{{shopId}}"]},
     "POST /internal/v1/tenants": {"tenantId": "{{tenantId}}", "ownerUserId": "{{userId}}", "ownerName": "Asha Verma",
@@ -167,6 +197,12 @@ TEST_SCRIPTS = {
     "POST /api/v1/auth/accept-invitation": SAVE_SESSION,
     "POST /api/v1/auth/verify-otp": ["pm.collectionVariables.set('resetToken', pm.response.json().data.resetToken);"],
     "POST /api/v1/roles": ["pm.collectionVariables.set('roleId', pm.response.json().data.id);"],
+    "POST /api/v1/products": ["pm.collectionVariables.set('productId', pm.response.json().data.id);"],
+    "POST /api/v1/categories": ["pm.collectionVariables.set('categoryId', pm.response.json().data.id);"],
+    "POST /api/v1/brands": ["pm.collectionVariables.set('brandId', pm.response.json().data.id);"],
+    "GET /api/v1/units": ["const pcs = pm.response.json().data.find(u => u.code === 'PCS');",
+                          "if (pcs) pm.collectionVariables.set('unitId', pcs.id);"],
+    "POST /api/v1/products/{id}/images": ["pm.collectionVariables.set('imageId', pm.response.json().data.id);"],
 }
 
 DEVIATIONS = [
@@ -188,8 +224,14 @@ DEVIATIONS = [
      "`SHOP_ACCESS_DENIED`, …); the message names the resource. Per-resource codes such as `PRODUCT_NOT_FOUND` are not used."),
     ("`requestId`", "Echoes the caller's `X-Request-Id` if it is 8–64 characters of `[A-Za-z0-9._-]`; otherwise the "
      "gateway generates a UUID. Validation errors also carry `errors: [{field, message}]`."),
-    ("Paging and sorting", "Lists return `data: {items, total, page, size, totalPages}` with a zero-based `page`. The "
-     "`sort=` parameter is not supported yet on shops and users, which use a fixed order (planned for Phase 15)."),
+    ("Paging and sorting", "Lists return `data: {items, total, page, size, totalPages}` with a zero-based `page`. "
+     "`sort=field,dir` works on products (fields: name, sku, sellingPrice, mrp, createdAt, updatedAt); unknown fields "
+     "are a 400. Shops and users still use a fixed order (planned for Phase 15)."),
+    ("`DELETE` on products, categories, brands and units", "Archives (soft delete) instead of removing: past invoices "
+     "keep their references. Categories, brands and units in use by non-archived products cannot be archived (409)."),
+    ("Product import and export", "`POST /products/import` takes a multipart `file` (CSV, at most 5,000 rows, 2 MB). It "
+     "upserts by SKU, reports bad rows and skips them; `dryRun=true` only validates. `GET /products/export?format=csv` "
+     "uses the same columns, UTF-8 with BOM, and prefixes formula-like cells with `'`."),
 ]
 
 REMOVED = [
@@ -328,8 +370,8 @@ def write_contract(frontend, internal, webhooks):
               "| Eureka `GET /eureka/apps`, `/eureka/apps/{application}` | ✅ HTTP Basic |",
               "| Config server `GET /{application}/{profile}[/{label}]` | ✅ HTTP Basic |",
               "| `/actuator/health`, `/health/liveness`, `/health/readiness`, `/actuator/info` on every service | ✅ public (for probes) |",
-              "| `/actuator/metrics`, `/actuator/prometheus` | ✅ exposed on auth, tenant and user; need a token. Network-restricted scraping is planned for Phase 16 |",
-              "| `/v3/api-docs`, `/swagger-ui/index.html` | ✅ auth, tenant and user; planned for the other services |",
+              "| `/actuator/metrics`, `/actuator/prometheus` | ✅ exposed on auth, tenant, user and product; need a token. Network-restricted scraping is planned for Phase 16 |",
+              "| `/v3/api-docs`, `/swagger-ui/index.html` | ✅ auth, tenant, user and product; planned for the other services |",
               ""]
     (ROOT / "API_CONTRACT.md").write_text("\n".join(lines), encoding="utf-8")
 
@@ -373,7 +415,9 @@ def request_item(name, method, base_var, path, status, auth, extra_headers=(), d
         request["auth"] = {"type": "bearer", "bearer": [{"key": "token", "value": "{{serviceToken}}", "type": "string"}]}
     else:
         request["auth"] = {"type": "noauth"}
-    if key in EXAMPLES:
+    if key in MULTIPART:
+        request["body"] = {"mode": "formdata", "formdata": [{"key": "file", "type": "file", "src": []}]}
+    elif key in EXAMPLES:
         request["header"].append({"key": "Content-Type", "value": "application/json"})
         request["body"] = {"mode": "raw", "raw": json.dumps(EXAMPLES[key], indent=2), "options": {"raw": {"language": "json"}}}
     item = {"name": name if "Implemented" in status else f"(planned) {name}", "request": request}
@@ -431,7 +475,7 @@ def write_postman(frontend, internal, webhooks):
     for sid, port in sorted(PORT_OF.items(), key=lambda kv: kv[1]):
         variables.append({"key": sid.replace("-service", "") + "ServiceUrl", "value": f"http://localhost:{port}"})
     for key in ["email", "password", "accessToken", "refreshToken", "serviceToken", "tenantId", "shopId", "userId",
-                "roleId", "sessionId", "otp", "resetToken", "invitationToken", "internalClientSecret"]:
+                "roleId", "sessionId", "productId", "categoryId", "brandId", "unitId", "imageId", "otp", "resetToken", "invitationToken", "internalClientSecret"]:
         variables.append({"key": key, "value": {"email": "owner@example.com", "password": "Str0ng-passphrase"}.get(key, "")})
     variables.append({"key": "internalClientId", "value": "smartbill-internal"})
     collection = {

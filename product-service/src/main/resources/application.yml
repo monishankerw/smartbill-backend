@@ -1,0 +1,39 @@
+# product-service bootstrap settings; the rest comes from the config server (product-service.yml).
+spring:
+  application:
+    name: product-service
+  config:
+    import: "optional:configserver:"
+  cloud:
+    config:
+      uri: ${CONFIG_SERVER_URL:http://localhost:8888}
+      username: ${CONFIG_SERVER_USERNAME:}
+      password: ${CONFIG_SERVER_PASSWORD:}
+      fail-fast: ${CONFIG_FAIL_FAST:false}
+
+server:
+  port: ${PRODUCT_SERVICE_PORT:8084}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+# OpenAPI: /v3/api-docs and /swagger-ui/index.html. Set API_DOCS_ENABLED=false in production.
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}
+
+spring.servlet.multipart:
+  # Images are limited to 2 MB by the service; CSV imports to 2 MB / 5,000 rows.
+  max-file-size: 2MB
+  max-request-size: 3MB

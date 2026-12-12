@@ -15,5 +15,13 @@ spring:
       group-id: product-service
 
 smartbill:
+  outbox:
+    enabled: true
+  messaging:
+    enabled: true
+  product:
+    image-dir: ${PRODUCT_IMAGE_DIR:./data/product-images}
+    topics:
+      replication-factor: ${KAFKA_REPLICATION_FACTOR:1}
   service:
     description: "Products, categories, brands, units, HSN/GST rates"

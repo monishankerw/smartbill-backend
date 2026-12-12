@@ -15,8 +15,8 @@ than a phase of its own.
 | 2 | Infrastructure: `discovery-server`, `config-server`, `api-gateway`, docker-compose | ✅ Done (2026-12-12); Docker parts not run |
 | 3 | Auth Service: Spring Authorization Server, registration, login, password hashing, RSA JWT, JWKS, refresh rotation, logout, forgot password, rate limiting, Flyway, Postman | ✅ Done (2026-12-12); MySQL and Kafka paths not run locally |
 | 4 | Tenant Service + User Service: business registration, shops and branches, owners, managers, cashiers, accountants, role permissions, tenant isolation, shop access, onboarding | ✅ Done (2026-12-12); MySQL not run locally |
-| 5 | Product Service: CRUD, categories, brands, units, SKU, barcode, HSN, GST rates, prices, search, CSV import, Kafka outbox | ⏭ Next |
-| 6 | Inventory Service: shop-wise stock, in, out, adjust, transfer, history, low-stock alerts, reservations (commit and release), locking, idempotency, consumers, outbox, concurrency tests | Planned |
+| 5 | Product Service: CRUD, categories, brands, units, SKU, barcode, HSN, GST rates, prices, search, CSV import, Kafka outbox | ✅ Done (2026-12-12); MySQL not run locally |
+| 6 | Inventory Service: shop-wise stock, in, out, adjust, transfer, history, low-stock alerts, reservations (commit and release), locking, idempotency, consumers, outbox, concurrency tests | ⏭ Next |
 | 7 | Billing and POS Service: invoices, GST CGST/SGST/IGST, discounts, numbering, PDF, sales returns, credit notes, price snapshots, reservation + payment Saga | Planned |
 | 8 | Payment Service: cash, UPI, card, bank, credit; provider adapter, webhooks with signature checks, idempotency, status inquiry, refunds, settlement, reconciliation, mock provider | Planned |
 | 9 | Saga orchestration Billing ↔ Inventory ↔ Payment: persistent saga state, outbox, idempotent consumers, compensation, retry, dead-letter topics, timeout reconciliation, failure tests | Planned |
@@ -215,7 +215,52 @@ tenant and user (`API_DOCS_ENABLED=false` in production).
 - Staff are invited without a password.
 - The `sort=` parameter is not supported yet on shops and users.
 
+## Phase 5: Product Service ✅
+
+`product-service` (8084) implements all 26 catalog endpoints and internal `POST /internal/v1/products/batch`.
+
+- **Products:**
+  - GST-rate set and HSN validation; selling price including tax must not exceed the MRP.
+  - `BigDecimal` money with `taxableUnitPrice`.
+  - SKU (upper-case, immutable) and barcode unique per tenant.
+  - Archive and status changes; search, SKU and barcode lookups; filters and `sort=field,dir`.
+- **Categories, brands, units:**
+  - a category tree of at most 3 levels, with cycle checks;
+  - unique names and codes;
+  - archive refused while in use;
+  - 10 default units seeded from `tenant.tenant-created` (idempotent consumer).
+- **CSV:**
+  - import upserts by SKU, with a per-row error report and `dryRun`;
+  - export uses the same columns, UTF-8 with BOM, with formula-injection escaping.
+- **Images:** PNG, JPEG or WebP checked by file signature, at most 2 MB and 5 per product, on a local
+  volume (`ImageStorage`, S3 in Phase 16). Extension `GET …/images/{imageId}`.
+- **Events:** `smartbill.product.products` carries created, updated, price-changed and status-changed
+  events with a full snapshot.
+- **Also changed:**
+  - common-library `SortParser`: whitelisted `sort=field,dir`;
+  - `API_CONTRACT.md` and Postman regenerated (74/226 frontend, 7/23 internal implemented);
+  - compose service with an image volume, Dockerfile and README.
+- **Bug found by tests:** Spring splits `sort=createdAt,desc` into two values, so the controller now
+  reads the raw `sort` parameters.
+
 ## Verification record
+
+**2026-12-12, after Phase 5.** Ran `./mvnw -B clean verify` (OpenJDK 27, Maven 3.9.16 wrapper):
+**BUILD SUCCESS**, 1 min 26 s.
+
+```
+common-library    Tests run: 71, Failures: 0, Errors: 0, Skipped: 0
+discovery-server  Tests run: 2,  Failures: 0, Errors: 0, Skipped: 0
+config-server     Tests run: 19, Failures: 0, Errors: 0, Skipped: 0
+api-gateway       Tests run: 26, Failures: 0, Errors: 0, Skipped: 0
+auth-service      Tests run: 68, Failures: 0, Errors: 0, Skipped: 1
+tenant-service    Tests run: 33, Failures: 0, Errors: 0, Skipped: 0
+user-service      Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
+product-service   Tests run: 44, Failures: 0, Errors: 0, Skipped: 0
+Total             294 tests: 293 passed, 1 skipped (AuthMySqlContainerTest: Docker not installed)
+```
+
+Not verified locally: MySQL, the Redis rate-limit store, and the compose stack and images (no Docker).
 
 **2026-12-12, after the API catalog adoption.** Ran `./mvnw -B clean verify` (OpenJDK 27, Maven 3.9.16
 wrapper): **BUILD SUCCESS**, 1 min 9 s.
@@ -317,23 +362,21 @@ compiles with `--release 21`, and CI runs JDK 21 with Docker.
 - **Shop header:** `X-Shop-Id` is honoured only for shops in the JWT `shop_ids` claim. CORS allows
   `http://localhost:4200` by default.
 
-## What Phase 5 (Product Service) needs
+## What Phase 6 (Inventory Service) needs
 
-1. **product-service (8084):** products as `TenantEntity`, unique per tenant by SKU and barcode.
-   - Categories (tree), brands and units (including decimal units such as kg or litre for loose
-     grocery).
-   - HSN code, GST rate (0/5/12/18/28 plus cess), MRP, purchase and selling prices as `BigDecimal`
-     via `MoneyUtils`.
-   - Optional shop-level price overrides.
-   - Search with paging in the client's `Page` shape.
-   - CSV import with row-level error reporting and a size limit.
-2. **Endpoints:** exactly the 26 Product Service endpoints in `API_CONTRACT.md`, plus internal
-   `POST /internal/v1/products/batch` (service token, `X-Tenant-Id`). Mark them implemented in
-   `scripts/api_contract.py` and add a `CatalogContractTest` and springdoc.
-3. **Events:** `product.product-created`, `product.product-updated` and `product.price-changed`
-   through the outbox on `smartbill.product.products`. Inventory (Phase 6) and Billing (Phase 7)
-   keep read models of them.
-4. **Authorisation:** `product:read` / `product:write`; shop overrides require shop access.
-5. **Tests:** cross-tenant isolation, SKU and barcode uniqueness, money rounding, a CSV import of a
-   mixed valid/invalid file, and an embedded-Kafka publication test.
-6. **Infrastructure still open:** Docker (MySQL Testcontainers, compose) and JDK 21 locally.
+1. **inventory-service (8085):** the 19 catalog endpoints and the internal
+   `reserve` / `commit` / `release` / `reservations/{id}` / `purchase-stock-in` endpoints.
+   - **Stock:** per shop and product, with `BigDecimal` quantities. Decimals are allowed only for
+     decimal units, taken from `product.*` snapshots.
+   - **Movements:** an append-only movement ledger (history), opening stock, stock in and out,
+     adjustments with reasons, batches and expiry, and damaged stock.
+   - **Transfers:** dispatch, then receive or cancel.
+   - **Low stock:** low-stock and expiring-stock queries.
+2. **Concurrency:** pessimistic row locks (or optimistic versions with retry) on stock rows, and
+   `Idempotency-Key` on every stock-changing POST, stored per tenant with a response replay.
+   Concurrency tests must prove stock is never oversold.
+3. **Read model:** consume `smartbill.product.products` (deduplicated) for unit, decimal and
+   reorder-level data. `smartbill.tenant.shops` gives shop validity.
+4. **Events:** stock-changed and low-stock-reached through the outbox; reservations prepare the
+   Phase 9 saga.
+5. **Infrastructure still open:** Docker (MySQL Testcontainers, compose) and JDK 21 locally.
