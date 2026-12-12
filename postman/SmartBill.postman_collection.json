@@ -3479,7 +3479,7 @@
       "name": "Inventory Service (inventory-service)",
       "item": [
         {
-          "name": "(planned) GET /inventory/stock · All stock",
+          "name": "GET /inventory/stock · All stock",
           "request": {
             "method": "GET",
             "header": [
@@ -3500,7 +3500,7 @@
                 "stock"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3514,7 +3514,7 @@
           }
         },
         {
-          "name": "(planned) GET /inventory/stock/{productId} · Product stock",
+          "name": "GET /inventory/stock/{productId} · Product stock",
           "request": {
             "method": "GET",
             "header": [
@@ -3536,7 +3536,7 @@
                 "{{productId}}"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3550,7 +3550,7 @@
           }
         },
         {
-          "name": "(planned) POST /inventory/opening-stock · Opening stock",
+          "name": "POST /inventory/opening-stock · Opening stock",
           "request": {
             "method": "POST",
             "header": [
@@ -3561,6 +3561,10 @@
               {
                 "key": "Idempotency-Key",
                 "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -3575,7 +3579,7 @@
                 "opening-stock"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3585,11 +3589,20 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopId\": \"{{shopId}}\",\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 50,\n      \"unitCost\": 95,\n      \"batchNo\": \"B-2612\",\n      \"expiryDate\": \"2027-06-30\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "(planned) POST /inventory/stock-in · Add stock",
+          "name": "POST /inventory/stock-in · Add stock",
           "request": {
             "method": "POST",
             "header": [
@@ -3600,6 +3613,10 @@
               {
                 "key": "Idempotency-Key",
                 "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -3614,7 +3631,7 @@
                 "stock-in"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3624,11 +3641,20 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopId\": \"{{shopId}}\",\n  \"reference\": \"SUP-INV-778\",\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 25,\n      \"unitCost\": 96\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "(planned) POST /inventory/stock-out · Remove stock",
+          "name": "POST /inventory/stock-out · Remove stock",
           "request": {
             "method": "POST",
             "header": [
@@ -3639,6 +3665,10 @@
               {
                 "key": "Idempotency-Key",
                 "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -3653,7 +3683,7 @@
                 "stock-out"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3663,11 +3693,20 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopId\": \"{{shopId}}\",\n  \"reason\": \"INTERNAL_USE\",\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "(planned) POST /inventory/adjustments · Stock adjustment",
+          "name": "POST /inventory/adjustments · Stock adjustment",
           "request": {
             "method": "POST",
             "header": [
@@ -3678,6 +3717,10 @@
               {
                 "key": "Idempotency-Key",
                 "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -3692,7 +3735,7 @@
                 "adjustments"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3702,11 +3745,20 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopId\": \"{{shopId}}\",\n  \"reason\": \"COUNT_CORRECTION\",\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"countedQuantity\": 72\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "(planned) POST /inventory/transfers · Create stock transfer",
+          "name": "POST /inventory/transfers · Create stock transfer",
           "request": {
             "method": "POST",
             "header": [
@@ -3717,6 +3769,10 @@
               {
                 "key": "Idempotency-Key",
                 "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -3731,7 +3787,7 @@
                 "transfers"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3741,11 +3797,31 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromShopId\": \"{{shopId}}\",\n  \"toShopId\": \"{{toShopId}}\",\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 10\n    }\n  ],\n  \"note\": \"Weekend demand\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('transferId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "(planned) GET /inventory/transfers · Transfer list",
+          "name": "GET /inventory/transfers · Transfer list",
           "request": {
             "method": "GET",
             "header": [
@@ -3766,7 +3842,7 @@
                 "transfers"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3780,7 +3856,7 @@
           }
         },
         {
-          "name": "(planned) GET /inventory/transfers/{id} · Transfer details",
+          "name": "GET /inventory/transfers/{id} · Transfer details",
           "request": {
             "method": "GET",
             "header": [
@@ -3802,7 +3878,7 @@
                 "{{transferId}}"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3816,16 +3892,12 @@
           }
         },
         {
-          "name": "(planned) POST /inventory/transfers/{id}/dispatch · Dispatch stock",
+          "name": "POST /inventory/transfers/{id}/dispatch · Dispatch stock",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "X-Request-Id",
-                "value": "{{$guid}}"
-              },
-              {
-                "key": "Idempotency-Key",
                 "value": "{{$guid}}"
               }
             ],
@@ -3843,7 +3915,7 @@
                 "dispatch"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3857,7 +3929,7 @@
           }
         },
         {
-          "name": "(planned) POST /inventory/transfers/{id}/receive · Receive stock",
+          "name": "POST /inventory/transfers/{id}/receive · Receive stock",
           "request": {
             "method": "POST",
             "header": [
@@ -3866,8 +3938,8 @@
                 "value": "{{$guid}}"
               },
               {
-                "key": "Idempotency-Key",
-                "value": "{{$guid}}"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -3884,7 +3956,7 @@
                 "receive"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3894,11 +3966,20 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 10\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "(planned) POST /inventory/transfers/{id}/cancel · Cancel eligible transfer",
+          "name": "POST /inventory/transfers/{id}/cancel · Cancel eligible transfer",
           "request": {
             "method": "POST",
             "header": [
@@ -3907,8 +3988,8 @@
                 "value": "{{$guid}}"
               },
               {
-                "key": "Idempotency-Key",
-                "value": "{{$guid}}"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -3925,7 +4006,7 @@
                 "cancel"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3935,11 +4016,20 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Not needed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "(planned) GET /inventory/low-stock · Low-stock products",
+          "name": "GET /inventory/low-stock · Low-stock products",
           "request": {
             "method": "GET",
             "header": [
@@ -3960,7 +4050,7 @@
                 "low-stock"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3974,7 +4064,7 @@
           }
         },
         {
-          "name": "(planned) GET /inventory/history · Stock history",
+          "name": "GET /inventory/history · Stock history",
           "request": {
             "method": "GET",
             "header": [
@@ -3995,7 +4085,7 @@
                 "history"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4009,7 +4099,7 @@
           }
         },
         {
-          "name": "(planned) GET /inventory/batches · Product batches",
+          "name": "GET /inventory/batches · Product batches",
           "request": {
             "method": "GET",
             "header": [
@@ -4030,7 +4120,7 @@
                 "batches"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4044,7 +4134,7 @@
           }
         },
         {
-          "name": "(planned) GET /inventory/expiring-stock · Expiring stock",
+          "name": "GET /inventory/expiring-stock · Expiring stock",
           "request": {
             "method": "GET",
             "header": [
@@ -4065,7 +4155,7 @@
                 "expiring-stock"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4079,7 +4169,7 @@
           }
         },
         {
-          "name": "(planned) GET /inventory/expired-stock · Expired stock",
+          "name": "GET /inventory/expired-stock · Expired stock",
           "request": {
             "method": "GET",
             "header": [
@@ -4100,7 +4190,7 @@
                 "expired-stock"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4114,7 +4204,7 @@
           }
         },
         {
-          "name": "(planned) GET /inventory/damaged-stock · Damaged stock",
+          "name": "GET /inventory/damaged-stock · Damaged stock",
           "request": {
             "method": "GET",
             "header": [
@@ -4135,7 +4225,7 @@
                 "damaged-stock"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4149,7 +4239,7 @@
           }
         },
         {
-          "name": "(planned) POST /inventory/damaged-stock · Record damaged stock",
+          "name": "POST /inventory/damaged-stock · Record damaged stock",
           "request": {
             "method": "POST",
             "header": [
@@ -4160,6 +4250,10 @@
               {
                 "key": "Idempotency-Key",
                 "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -4174,7 +4268,7 @@
                 "damaged-stock"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4184,6 +4278,15 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopId\": \"{{shopId}}\",\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 2,\n  \"reason\": \"WATER\",\n  \"note\": \"Roof leak\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         }
@@ -9341,7 +9444,7 @@
           }
         },
         {
-          "name": "(planned) POST /internal/v1/inventory/reserve (inventory-service)",
+          "name": "POST /internal/v1/inventory/reserve (inventory-service)",
           "request": {
             "method": "POST",
             "header": [
@@ -9352,6 +9455,10 @@
               {
                 "key": "X-Tenant-Id",
                 "value": "{{tenantId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -9366,7 +9473,7 @@
                 "reserve"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9376,11 +9483,31 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservationKey\": \"INV-{{$guid}}\",\n  \"shopId\": \"{{shopId}}\",\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 2\n    }\n  ],\n  \"ttlSeconds\": 900\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('reservationId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "(planned) POST /internal/v1/inventory/commit (inventory-service)",
+          "name": "POST /internal/v1/inventory/commit (inventory-service)",
           "request": {
             "method": "POST",
             "header": [
@@ -9391,6 +9518,10 @@
               {
                 "key": "X-Tenant-Id",
                 "value": "{{tenantId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -9405,7 +9536,7 @@
                 "commit"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9415,11 +9546,20 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservationId\": \"{{reservationId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "(planned) POST /internal/v1/inventory/release (inventory-service)",
+          "name": "POST /internal/v1/inventory/release (inventory-service)",
           "request": {
             "method": "POST",
             "header": [
@@ -9430,6 +9570,10 @@
               {
                 "key": "X-Tenant-Id",
                 "value": "{{tenantId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -9444,7 +9588,7 @@
                 "release"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9454,11 +9598,20 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservationId\": \"{{reservationId}}\",\n  \"reason\": \"Payment failed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "(planned) GET /internal/v1/inventory/reservations/{id} (inventory-service)",
+          "name": "GET /internal/v1/inventory/reservations/{id} (inventory-service)",
           "request": {
             "method": "GET",
             "header": [
@@ -9484,7 +9637,7 @@
                 "{{reservationId}}"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9498,7 +9651,7 @@
           }
         },
         {
-          "name": "(planned) POST /internal/v1/inventory/purchase-stock-in (inventory-service)",
+          "name": "POST /internal/v1/inventory/purchase-stock-in (inventory-service)",
           "request": {
             "method": "POST",
             "header": [
@@ -9509,6 +9662,10 @@
               {
                 "key": "X-Tenant-Id",
                 "value": "{{tenantId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -9523,7 +9680,7 @@
                 "purchase-stock-in"
               ]
             },
-            "description": "Status: Planned (Phase 6).",
+            "description": "Status: ✅ Implemented.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9533,6 +9690,15 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopId\": \"{{shopId}}\",\n  \"purchaseId\": \"PUR-1001\",\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 24,\n      \"unitCost\": 92,\n      \"batchNo\": \"P-1001\",\n      \"expiryDate\": \"2027-09-30\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
@@ -10211,6 +10377,18 @@
     },
     {
       "key": "imageId",
+      "value": ""
+    },
+    {
+      "key": "toShopId",
+      "value": ""
+    },
+    {
+      "key": "transferId",
+      "value": ""
+    },
+    {
+      "key": "reservationId",
       "value": ""
     },
     {

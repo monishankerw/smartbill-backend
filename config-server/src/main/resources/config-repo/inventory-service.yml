@@ -15,5 +15,14 @@ spring:
       group-id: inventory-service
 
 smartbill:
+  outbox:
+    enabled: true
+  messaging:
+    enabled: true
+  idempotency:
+    enabled: true
+  inventory:
+    topics:
+      replication-factor: ${KAFKA_REPLICATION_FACTOR:1}
   service:
     description: "Stock levels, movements, adjustments, transfers"

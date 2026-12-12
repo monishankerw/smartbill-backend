@@ -16,8 +16,8 @@ than a phase of its own.
 | 3 | Auth Service: Spring Authorization Server, registration, login, password hashing, RSA JWT, JWKS, refresh rotation, logout, forgot password, rate limiting, Flyway, Postman | ✅ Done (2026-12-12); MySQL and Kafka paths not run locally |
 | 4 | Tenant Service + User Service: business registration, shops and branches, owners, managers, cashiers, accountants, role permissions, tenant isolation, shop access, onboarding | ✅ Done (2026-12-12); MySQL not run locally |
 | 5 | Product Service: CRUD, categories, brands, units, SKU, barcode, HSN, GST rates, prices, search, CSV import, Kafka outbox | ✅ Done (2026-12-12); MySQL not run locally |
-| 6 | Inventory Service: shop-wise stock, in, out, adjust, transfer, history, low-stock alerts, reservations (commit and release), locking, idempotency, consumers, outbox, concurrency tests | ⏭ Next |
-| 7 | Billing and POS Service: invoices, GST CGST/SGST/IGST, discounts, numbering, PDF, sales returns, credit notes, price snapshots, reservation + payment Saga | Planned |
+| 6 | Inventory Service: shop-wise stock, in, out, adjust, transfer, history, low-stock alerts, reservations (commit and release), locking, idempotency, consumers, outbox, concurrency tests | ✅ Done (2026-12-12); MySQL not run locally |
+| 7 | Billing and POS Service: invoices, GST CGST/SGST/IGST, discounts, numbering, PDF, sales returns, credit notes, price snapshots, reservation + payment Saga | ⏭ Next |
 | 8 | Payment Service: cash, UPI, card, bank, credit; provider adapter, webhooks with signature checks, idempotency, status inquiry, refunds, settlement, reconciliation, mock provider | Planned |
 | 9 | Saga orchestration Billing ↔ Inventory ↔ Payment: persistent saga state, outbox, idempotent consumers, compensation, retry, dead-letter topics, timeout reconciliation, failure tests | Planned |
 | 10 | Customer Service + Supplier Service: CRUD, search, purchase history, ledgers, outstanding balances | Planned |
@@ -243,7 +243,52 @@ tenant and user (`API_DOCS_ENABLED=false` in production).
 - **Bug found by tests:** Spring splits `sort=createdAt,desc` into two values, so the controller now
   reads the raw `sort` parameters.
 
+## Phase 6: Inventory Service ✅
+
+`inventory-service` (8085) implements all 19 catalog endpoints and the 5 internal endpoints
+(`reserve`, `commit`, `release`, `reservations/{id}`, `purchase-stock-in`).
+
+- **Stock ledger:**
+  - one locked stock row per shop and product;
+  - append-only movements;
+  - batches with expiry consumed first-expiry-first-out;
+  - weighted average cost;
+  - CHECK constraints keep stock non-negative.
+- **Operations:** opening stock (once), stock-in, stock-out, adjustments (count or change), damage
+  records, transfers (request → dispatch → receive, partial receipt, cancel with stock return), and
+  low-stock, history, batch and expiry queries.
+- **Reservations** for the billing saga: all-or-nothing, idempotent per `reservationKey`, commit
+  (SALE) and release idempotent, TTL plus an expiry job (it runs as platform root to find work, then
+  as each tenant).
+- **Read models** of products and shops from events; stock and reservation events through the outbox.
+- **common-library `IdempotencyService`:** `Idempotency-Key` handling with claim, result stored in the
+  same transaction, replay, 422 on a reused key, 409 while in progress. It is required on the six
+  stock-changing POSTs.
+- **Contract:** regenerated, now 93/226 frontend and 12/23 internal endpoints implemented.
+- **Bug found by tests:** the outbox aggregate ID `shopId:productId` exceeded the 64-character column.
+  Stock events are now keyed by product ID.
+
 ## Verification record
+
+**2026-12-12, after Phase 6.** Ran `./mvnw -B clean verify` (OpenJDK 27, Maven 3.9.16 wrapper):
+**BUILD SUCCESS**, 1 min 57 s.
+
+```
+common-library     Tests run: 75, Failures: 0, Errors: 0, Skipped: 0
+discovery-server   Tests run: 2,  Failures: 0, Errors: 0, Skipped: 0
+config-server      Tests run: 19, Failures: 0, Errors: 0, Skipped: 0
+api-gateway        Tests run: 26, Failures: 0, Errors: 0, Skipped: 0
+auth-service       Tests run: 68, Failures: 0, Errors: 0, Skipped: 1
+tenant-service     Tests run: 33, Failures: 0, Errors: 0, Skipped: 0
+user-service       Tests run: 31, Failures: 0, Errors: 0, Skipped: 0
+product-service    Tests run: 44, Failures: 0, Errors: 0, Skipped: 0
+inventory-service  Tests run: 37, Failures: 0, Errors: 0, Skipped: 0
+Total              335 tests: 334 passed, 1 skipped (AuthMySqlContainerTest: Docker not installed)
+```
+
+The inventory concurrency tests ran against H2's row locks. The same `SELECT … FOR UPDATE` path has
+not been run against real MySQL InnoDB locally (no Docker). Also unverified: the Redis rate-limit
+store, and the compose stack and images.
 
 **2026-12-12, after Phase 5.** Ran `./mvnw -B clean verify` (OpenJDK 27, Maven 3.9.16 wrapper):
 **BUILD SUCCESS**, 1 min 26 s.
@@ -362,21 +407,22 @@ compiles with `--release 21`, and CI runs JDK 21 with Docker.
 - **Shop header:** `X-Shop-Id` is honoured only for shops in the JWT `shop_ids` claim. CORS allows
   `http://localhost:4200` by default.
 
-## What Phase 6 (Inventory Service) needs
+## What Phase 7 (Billing and POS Service) needs
 
-1. **inventory-service (8085):** the 19 catalog endpoints and the internal
-   `reserve` / `commit` / `release` / `reservations/{id}` / `purchase-stock-in` endpoints.
-   - **Stock:** per shop and product, with `BigDecimal` quantities. Decimals are allowed only for
-     decimal units, taken from `product.*` snapshots.
-   - **Movements:** an append-only movement ledger (history), opening stock, stock in and out,
-     adjustments with reasons, batches and expiry, and damaged stock.
-   - **Transfers:** dispatch, then receive or cancel.
-   - **Low stock:** low-stock and expiring-stock queries.
-2. **Concurrency:** pessimistic row locks (or optimistic versions with retry) on stock rows, and
-   `Idempotency-Key` on every stock-changing POST, stored per tenant with a response replay.
-   Concurrency tests must prove stock is never oversold.
-3. **Read model:** consume `smartbill.product.products` (deduplicated) for unit, decimal and
-   reorder-level data. `smartbill.tenant.shops` gives shop validity.
-4. **Events:** stock-changed and low-stock-reached through the outbox; reservations prepare the
-   Phase 9 saga.
-5. **Infrastructure still open:** Docker (MySQL Testcontainers, compose) and JDK 21 locally.
+1. **billing-service (8086):** the 16 catalog endpoints and internal `GET /internal/v1/invoices/{id}`
+   and `/{id}/outstanding`.
+   - **Preview:** prices from the product snapshot (via `POST /internal/v1/products/batch`, the first
+     OpenFeign client, with Resilience4j and a service token from `/oauth2/token`).
+   - **GST:** CGST + SGST within the state, IGST between states. The shop's state code comes from
+     `GET /internal/v1/shops/{id}`; the customer's or place-of-supply state from the request.
+   - **Money:** line discounts and bill discounts with `MoneyUtils` rounding, and a round-off line.
+2. **Numbering:** gap-free invoice numbers per shop and financial year (`DateTimeUtils.financialYearLabel`),
+   using the invoice and POS prefixes from `/settings/invoice`, with a locked sequence row.
+3. **Saga:** reserve stock (`/internal/v1/inventory/reserve`, `reservationKey` = invoice ID) → payment
+   (Phase 8) → commit, or release on failure or timeout. Phase 9 adds the persistent saga state and
+   compensation tests.
+4. **Documents:** PDF invoices and credit notes, and an 80 mm POS receipt.
+5. **Returns:** sales returns create credit notes and return stock (inventory stock-in with a
+   reference).
+6. **Idempotency:** `Idempotency-Key` on `POST /invoices` and `/sales-returns`.
+7. **Infrastructure still open:** Docker (MySQL Testcontainers, compose) and JDK 21 locally.

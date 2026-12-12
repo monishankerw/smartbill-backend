@@ -4,8 +4,8 @@ Multi-tenant SaaS for Indian grocery and retail shops: billing, inventory, purch
 reports. It is a Maven multi-module Spring Boot microservices system. The Angular client lives in
 `../smartbill-ui`.
 
-**Status:** Phases 1–5 are done: the shared library, the infrastructure services, and the auth,
-tenant, user and product services. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
+**Status:** Phases 1–6 are done: the shared library, the infrastructure services, and the auth,
+tenant, user, product and inventory services. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
 
 ## Stack
 
@@ -31,6 +31,7 @@ tenant, user and product services. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md
 | [tenant-service](tenant-service/README.md) | 8082 | Tenants, business profile, shops and branches, settings, onboarding |
 | [user-service](user-service/README.md) | 8083 | Staff users, roles and permissions, shop assignment, invitations |
 | [product-service](product-service/README.md) | 8084 | Products, categories, brands, units, GST/HSN, prices, search, CSV import and export, images |
+| [inventory-service](inventory-service/README.md) | 8085 | Shop-wise stock, movement ledger, batches and expiry, transfers, reservations for the billing saga |
 
 Planned business services and their ports:
 inventory 8085, billing 8086, customer 8087, supplier 8088, purchase 8089, payment 8090, expense 8091,

@@ -71,6 +71,16 @@ IMPLEMENTED = {
     "DELETE /api/v1/categories/{id}", "POST /api/v1/brands", "GET /api/v1/brands", "PUT /api/v1/brands/{id}",
     "DELETE /api/v1/brands/{id}", "POST /api/v1/units", "GET /api/v1/units", "PUT /api/v1/units/{id}",
     "DELETE /api/v1/units/{id}", "POST /internal/v1/products/batch",
+    # inventory-service (Phase 6)
+    "GET /api/v1/inventory/stock", "GET /api/v1/inventory/stock/{productId}", "POST /api/v1/inventory/opening-stock",
+    "POST /api/v1/inventory/stock-in", "POST /api/v1/inventory/stock-out", "POST /api/v1/inventory/adjustments",
+    "POST /api/v1/inventory/transfers", "GET /api/v1/inventory/transfers", "GET /api/v1/inventory/transfers/{id}",
+    "POST /api/v1/inventory/transfers/{id}/dispatch", "POST /api/v1/inventory/transfers/{id}/receive",
+    "POST /api/v1/inventory/transfers/{id}/cancel", "GET /api/v1/inventory/low-stock", "GET /api/v1/inventory/history",
+    "GET /api/v1/inventory/batches", "GET /api/v1/inventory/expiring-stock", "GET /api/v1/inventory/expired-stock",
+    "GET /api/v1/inventory/damaged-stock", "POST /api/v1/inventory/damaged-stock",
+    "POST /internal/v1/inventory/reserve", "POST /internal/v1/inventory/commit", "POST /internal/v1/inventory/release",
+    "GET /internal/v1/inventory/reservations/{id}", "POST /internal/v1/inventory/purchase-stock-in",
     # internal
     "POST /internal/v1/auth/accounts", "POST /internal/v1/auth/accounts/{id}/revoke-sessions",
     "POST /internal/v1/tenants", "GET /internal/v1/tenants/{id}/status", "GET /internal/v1/shops/{id}",
@@ -99,9 +109,14 @@ for _key in list(IMPLEMENTED):
     if any(_key.split(" ")[1].startswith(p) for p in ("/api/v1/products", "/api/v1/categories", "/api/v1/brands", "/api/v1/units")):
         ACCESS[_key] = "`product:read`" if _key.startswith("GET") else "`product:write`"
 
+for _key in list(IMPLEMENTED):
+    if _key.split(" ")[1].startswith("/api/v1/inventory"):
+        ACCESS[_key] = ("`inventory:read`" if _key.startswith("GET") else "`inventory:write`") + " + shop access"
+
 MULTIPART = {"POST /api/v1/products/import", "POST /api/v1/products/{id}/images"}
 
-IDEMPOTENCY_KEY = re.compile(r"^POST /api/v1/(payments|invoices|sales-returns|inventory|purchases|purchase-returns)"
+IDEMPOTENCY_KEY = re.compile(r"^POST /api/v1/(payments|invoices|sales-returns|purchases|purchase-returns)"
+                             r"|^POST /api/v1/inventory/(opening-stock|stock-in|stock-out|adjustments|transfers|damaged-stock)$"
                              r"|^POST /api/v1/payments/\{id\}/refunds|^POST /api/v1/subscriptions/(checkout|renew)")
 
 EXTENSIONS = [
@@ -172,6 +187,26 @@ EXAMPLES = {
     "POST /api/v1/units": {"code": "CRT", "name": "Crate", "allowDecimal": False},
     "PUT /api/v1/units/{id}": {"code": "CRT", "name": "Crate (24)", "allowDecimal": False},
     "POST /internal/v1/products/batch": {"ids": ["{{productId}}"]},
+    "POST /api/v1/inventory/opening-stock": {"shopId": "{{shopId}}", "items": [
+        {"productId": "{{productId}}", "quantity": 50, "unitCost": 95, "batchNo": "B-2612", "expiryDate": "2027-06-30"}]},
+    "POST /api/v1/inventory/stock-in": {"shopId": "{{shopId}}", "reference": "SUP-INV-778", "items": [
+        {"productId": "{{productId}}", "quantity": 25, "unitCost": 96}]},
+    "POST /api/v1/inventory/stock-out": {"shopId": "{{shopId}}", "reason": "INTERNAL_USE", "items": [
+        {"productId": "{{productId}}", "quantity": 1}]},
+    "POST /api/v1/inventory/adjustments": {"shopId": "{{shopId}}", "reason": "COUNT_CORRECTION", "items": [
+        {"productId": "{{productId}}", "countedQuantity": 72}]},
+    "POST /api/v1/inventory/transfers": {"fromShopId": "{{shopId}}", "toShopId": "{{toShopId}}", "items": [
+        {"productId": "{{productId}}", "quantity": 10}], "note": "Weekend demand"},
+    "POST /api/v1/inventory/transfers/{id}/receive": {"items": [{"productId": "{{productId}}", "quantity": 10}]},
+    "POST /api/v1/inventory/transfers/{id}/cancel": {"reason": "Not needed"},
+    "POST /api/v1/inventory/damaged-stock": {"shopId": "{{shopId}}", "productId": "{{productId}}", "quantity": 2,
+                                             "reason": "WATER", "note": "Roof leak"},
+    "POST /internal/v1/inventory/reserve": {"reservationKey": "INV-{{$guid}}", "shopId": "{{shopId}}",
+                                            "items": [{"productId": "{{productId}}", "quantity": 2}], "ttlSeconds": 900},
+    "POST /internal/v1/inventory/commit": {"reservationId": "{{reservationId}}"},
+    "POST /internal/v1/inventory/release": {"reservationId": "{{reservationId}}", "reason": "Payment failed"},
+    "POST /internal/v1/inventory/purchase-stock-in": {"shopId": "{{shopId}}", "purchaseId": "PUR-1001", "items": [
+        {"productId": "{{productId}}", "quantity": 24, "unitCost": 92, "batchNo": "P-1001", "expiryDate": "2027-09-30"}]},
     "POST /internal/v1/auth/accounts": {"userId": "{{userId}}", "name": "Meera", "email": "meera@example.com",
                                         "roles": ["CASHIER"], "shopIds": ["{{shopId}}"]},
     "POST /internal/v1/tenants": {"tenantId": "{{tenantId}}", "ownerUserId": "{{userId}}", "ownerName": "Asha Verma",
@@ -203,6 +238,8 @@ TEST_SCRIPTS = {
     "GET /api/v1/units": ["const pcs = pm.response.json().data.find(u => u.code === 'PCS');",
                           "if (pcs) pm.collectionVariables.set('unitId', pcs.id);"],
     "POST /api/v1/products/{id}/images": ["pm.collectionVariables.set('imageId', pm.response.json().data.id);"],
+    "POST /api/v1/inventory/transfers": ["pm.collectionVariables.set('transferId', pm.response.json().data.id);"],
+    "POST /internal/v1/inventory/reserve": ["pm.collectionVariables.set('reservationId', pm.response.json().data.id);"],
 }
 
 DEVIATIONS = [
@@ -229,6 +266,13 @@ DEVIATIONS = [
      "are a 400. Shops and users still use a fixed order (planned for Phase 15)."),
     ("`DELETE` on products, categories, brands and units", "Archives (soft delete) instead of removing: past invoices "
      "keep their references. Categories, brands and units in use by non-archived products cannot be archived (409)."),
+    ("Idempotency-Key", "Required (400 without it) on the inventory POSTs marked 🔑. A retry with the same key and "
+     "body replays the first result with `Idempotent-Replayed: true`; the same key with a different body is 422 "
+     "`IDEMPOTENCY_KEY_REUSED`; a concurrent duplicate is 409 `IDEMPOTENCY_IN_PROGRESS`. Keys are kept for 24 hours per "
+     "tenant. Transfer actions and the internal stock API are idempotent by state, `reservationKey` or `purchaseId` instead."),
+    ("Inventory quantities", "Quantities are decimals with 3 places, but fractions are allowed only for decimal units "
+     "(KG, L, …). Removals consume batches first-expiry-first-out unless `batchNo` is given. Stock never goes below zero "
+     "or below what is reserved (409 `INSUFFICIENT_STOCK`)."),
     ("Product import and export", "`POST /products/import` takes a multipart `file` (CSV, at most 5,000 rows, 2 MB). It "
      "upserts by SKU, reports bad rows and skips them; `dryRun=true` only validates. `GET /products/export?format=csv` "
      "uses the same columns, UTF-8 with BOM, and prefixes formula-like cells with `'`."),
@@ -370,8 +414,8 @@ def write_contract(frontend, internal, webhooks):
               "| Eureka `GET /eureka/apps`, `/eureka/apps/{application}` | ✅ HTTP Basic |",
               "| Config server `GET /{application}/{profile}[/{label}]` | ✅ HTTP Basic |",
               "| `/actuator/health`, `/health/liveness`, `/health/readiness`, `/actuator/info` on every service | ✅ public (for probes) |",
-              "| `/actuator/metrics`, `/actuator/prometheus` | ✅ exposed on auth, tenant, user and product; need a token. Network-restricted scraping is planned for Phase 16 |",
-              "| `/v3/api-docs`, `/swagger-ui/index.html` | ✅ auth, tenant, user and product; planned for the other services |",
+              "| `/actuator/metrics`, `/actuator/prometheus` | ✅ exposed on auth, tenant, user, product and inventory; need a token. Network-restricted scraping is planned for Phase 16 |",
+              "| `/v3/api-docs`, `/swagger-ui/index.html` | ✅ auth, tenant, user, product and inventory; planned for the other services |",
               ""]
     (ROOT / "API_CONTRACT.md").write_text("\n".join(lines), encoding="utf-8")
 
@@ -475,7 +519,7 @@ def write_postman(frontend, internal, webhooks):
     for sid, port in sorted(PORT_OF.items(), key=lambda kv: kv[1]):
         variables.append({"key": sid.replace("-service", "") + "ServiceUrl", "value": f"http://localhost:{port}"})
     for key in ["email", "password", "accessToken", "refreshToken", "serviceToken", "tenantId", "shopId", "userId",
-                "roleId", "sessionId", "productId", "categoryId", "brandId", "unitId", "imageId", "otp", "resetToken", "invitationToken", "internalClientSecret"]:
+                "roleId", "sessionId", "productId", "categoryId", "brandId", "unitId", "imageId", "toShopId", "transferId", "reservationId", "otp", "resetToken", "invitationToken", "internalClientSecret"]:
         variables.append({"key": key, "value": {"email": "owner@example.com", "password": "Str0ng-passphrase"}.get(key, "")})
     variables.append({"key": "internalClientId", "value": "smartbill-internal"})
     collection = {

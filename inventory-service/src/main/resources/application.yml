@@ -1,0 +1,34 @@
+# inventory-service bootstrap settings; the rest comes from the config server (inventory-service.yml).
+spring:
+  application:
+    name: inventory-service
+  config:
+    import: "optional:configserver:"
+  cloud:
+    config:
+      uri: ${CONFIG_SERVER_URL:http://localhost:8888}
+      username: ${CONFIG_SERVER_USERNAME:}
+      password: ${CONFIG_SERVER_PASSWORD:}
+      fail-fast: ${CONFIG_FAIL_FAST:false}
+
+server:
+  port: ${INVENTORY_SERVICE_PORT:8085}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+# OpenAPI: /v3/api-docs and /swagger-ui/index.html. Set API_DOCS_ENABLED=false in production.
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}

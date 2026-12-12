@@ -15,6 +15,7 @@ and no business logic.
 | `outbox` | Transactional outbox: `OutboxEventPublisher` (writes in the caller's transaction), `OutboxRelay` (claims rows with `FOR UPDATE SKIP LOCKED`, keeps order, exponential backoff, `FAILED` after max attempts, purges old rows), `KafkaOutboxMessageSender`, `EventEnvelope` |
 | `jpa` | `TenantIdentifierResolver`: session tenant from `TenantContext`. SUPER_ADMIN without a tenant is root (sees all); no context sees nothing |
 | `messaging` | `IdempotentEventProcessor`, `IncomingEventReader`/`IncomingEvent`, `ProcessedEvent`, `DeadLetterTopics`, Kafka `DefaultErrorHandler` (exponential retry, then `<topic>.<app>.DLT`; malformed or invalid events skip the retries) |
+| `idempotency` | `IdempotencyService`: `Idempotency-Key` handling with claim, store and replay, 422 on a reused key, 409 while in progress, 24-hour retention. Enabled with `smartbill.idempotency.enabled=true` plus `db/smartbill-common/idempotency_keys.sql` |
 | `util` | `IdGenerator` (UUIDv7), `ContactFormats`, `IndianStates` (GST state codes), `MoneyUtils` (BigDecimal, scale 2, HALF_UP, no `double` overloads), `DateTimeUtils` (UTC, IST day bounds, Indian financial year) |
 
 ## How services use it
