@@ -13,6 +13,9 @@ public enum ErrorCode {
     MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "Request body is missing or malformed"),
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "Authentication is required"),
     INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "Access token is invalid or expired"),
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Invalid email or password"),
+    ACCOUNT_DISABLED(HttpStatus.FORBIDDEN, "This account has been deactivated"),
+    ACCOUNT_LOCKED(HttpStatus.LOCKED, "Account temporarily locked after repeated failed sign-ins"),
     FORBIDDEN(HttpStatus.FORBIDDEN, "You do not have permission to perform this action"),
     TENANT_ACCESS_DENIED(HttpStatus.FORBIDDEN, "Resource belongs to another tenant"),
     SHOP_ACCESS_DENIED(HttpStatus.FORBIDDEN, "You do not have access to this shop"),
@@ -56,6 +59,7 @@ public enum ErrorCode {
             case 409 -> CONFLICT;
             case 413 -> PAYLOAD_TOO_LARGE;
             case 415 -> UNSUPPORTED_MEDIA_TYPE;
+            case 423 -> ACCOUNT_LOCKED;
             case 422 -> BUSINESS_RULE_VIOLATION;
             case 429 -> RATE_LIMIT_EXCEEDED;
             case 503 -> SERVICE_UNAVAILABLE;

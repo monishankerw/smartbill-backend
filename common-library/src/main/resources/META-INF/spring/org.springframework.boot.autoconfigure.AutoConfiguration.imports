@@ -1,1 +1,2 @@
 com.smartbill.common.config.SmartBillCommonAutoConfiguration
+com.smartbill.common.config.OutboxAutoConfiguration

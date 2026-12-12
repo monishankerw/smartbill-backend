@@ -13,7 +13,49 @@ spring:
   kafka:
     consumer:
       group-id: auth-service
+  security:
+    oauth2:
+      authorizationserver:
+        issuer: ${JWT_ISSUER_URI:http://localhost:8081}
+        client:
+          internal-services:
+            registration:
+              client-id: ${AUTH_INTERNAL_CLIENT_ID:smartbill-internal}
+              # Raw secret from the environment; the delegating password encoder compares it as {noop}.
+              client-secret: "{noop}${AUTH_INTERNAL_CLIENT_SECRET}"
+              client-authentication-methods: client_secret_basic
+              authorization-grant-types: client_credentials
+              scopes: internal.read,internal.write
+            token:
+              access-token-time-to-live: 10m
 
 smartbill:
   service:
     description: "Authentication, Spring Authorization Server, JWT issuing"
+  outbox:
+    enabled: true
+  auth:
+    issuer: ${JWT_ISSUER_URI:http://localhost:8081}
+    audience: smartbill-api
+    access-token-ttl: ${AUTH_ACCESS_TOKEN_TTL:15m}
+    refresh-token-ttl: ${AUTH_REFRESH_TOKEN_TTL:30d}
+    session-refresh-token-ttl: 12h
+    refresh-family-max-lifetime: 90d
+    jwt:
+      signing-key:
+        id: ${AUTH_JWT_KEY_ID:}
+        private-key: ${AUTH_JWT_PRIVATE_KEY_LOCATION:}
+        public-key: ${AUTH_JWT_PUBLIC_KEY_LOCATION:}
+      generate-dev-key: ${AUTH_JWT_GENERATE_DEV_KEY:false}
+    lockout:
+      max-failed-attempts: 5
+      lock-duration: 15m
+    password-reset:
+      otp-ttl: 10m
+      max-otp-attempts: 5
+      reset-token-ttl: 10m
+    rate-limit:
+      store: ${AUTH_RATE_LIMIT_STORE:redis}
+      fail-open: true
+    topics:
+      replication-factor: ${KAFKA_REPLICATION_FACTOR:1}

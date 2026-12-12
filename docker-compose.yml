@@ -1,5 +1,6 @@
-# SmartBill local infrastructure (Phases 1-2).
-#   cp .env.example .env   # then replace every CHANGE_ME value
+# SmartBill local stack: infrastructure (Phases 1-2) and auth-service (Phase 3).
+#   cp .env.example .env          # then replace every CHANGE_ME value
+#   scripts/generate-jwt-keys.sh  # RSA signing keys for auth-service
 #   docker compose up -d --build
 # Infrastructure ports are bound to 127.0.0.1 only, so nothing is exposed to the local network.
 name: smartbill
@@ -120,6 +121,46 @@ services:
       - "127.0.0.1:8888:8888"
     depends_on:
       discovery-server:
+        condition: service_healthy
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    image: smartbill/auth-service:local
+    restart: unless-stopped
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      CONFIG_SERVER_USERNAME: ${CONFIG_SERVER_USERNAME}
+      CONFIG_SERVER_PASSWORD: ${CONFIG_SERVER_PASSWORD}
+      CONFIG_FAIL_FAST: "true"
+      EUREKA_USERNAME: ${EUREKA_USERNAME}
+      EUREKA_PASSWORD: ${EUREKA_PASSWORD}
+      EUREKA_HOST: discovery-server
+      MYSQL_HOST: mysql
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JWT_ISSUER_URI: ${JWT_ISSUER_URI:-http://localhost:8081}
+      AUTH_JWT_KEY_ID: ${AUTH_JWT_KEY_ID:?run scripts/generate-jwt-keys.sh and set AUTH_JWT_KEY_ID in .env}
+      AUTH_JWT_PRIVATE_KEY_LOCATION: file:/run/secrets/jwt/private.pem
+      AUTH_JWT_PUBLIC_KEY_LOCATION: file:/run/secrets/jwt/public.pem
+      AUTH_INTERNAL_CLIENT_SECRET: ${AUTH_INTERNAL_CLIENT_SECRET:?set AUTH_INTERNAL_CLIENT_SECRET in .env}
+    volumes:
+      # Created by scripts/generate-jwt-keys.sh; git-ignored. On Linux hosts the container user
+      # must be able to read private.pem (e.g. chmod 640 and a matching group).
+      - ./secrets/jwt:/run/secrets/jwt:ro
+    ports:
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      config-server:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
 
   api-gateway:

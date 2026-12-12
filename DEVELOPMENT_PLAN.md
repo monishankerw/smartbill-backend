@@ -1,26 +1,28 @@
 # SmartBill Backend: Development Plan
 
 We work one phase at a time. A phase is marked done only once its build and tests have actually run.
-Phases 3–15 below are the proposed breakdown of the remaining specification; reorder them if the
-product specification says otherwise.
+Phase numbers follow the product prompts: prompt 1 was split into Phases 1 and 2, the business
+prompts follow in order, and prompt 17 (the development loop) is how this plan is executed rather
+than a phase of its own.
 
-| # | Phase | Status |
+| # | Phase (prompt) | Status |
 |---|---|---|
 | 1 | Parent Maven project + `common-library` | ✅ Done (2026-12-12) |
-| 2 | Infrastructure: `discovery-server`, `config-server`, `api-gateway`, docker-compose | ✅ Done (2026-12-12); Docker parts not run, see below |
-| 3 | Auth, Tenant and User services (Spring Authorization Server, RSA JWKS, tenants and shops, users, roles, permissions) | ⏭ Next |
-| 4 | Product service (catalogue, categories, brands, units, HSN/GST rates, barcodes) | Planned |
-| 5 | Inventory service (stock per shop, movements, adjustments, transfers, low-stock alerts) | Planned |
-| 6 | Customer and Supplier services (profiles, credit ledgers, payments against dues) | Planned |
-| 7 | Kafka event backbone: transactional outbox, idempotent consumers, retry and dead-letter topics, event schemas | Planned |
-| 8 | Billing service (invoices, GST/CGST/SGST/IGST, sales returns, credit notes) + Saga orchestration billing ↔ inventory ↔ payment | Planned |
-| 9 | Payment service (payments, refunds, reconciliation; gateway integration in test mode only) | Planned |
-| 10 | Purchase service (purchases, purchase returns, supplier payments; stock-in via events) | Planned |
-| 11 | Expense and Report services (expenses; read-model projections, dashboards, GST reports, exports) | Planned |
-| 12 | Subscription and Notification services (plans, limits, renewals; SMS, e-mail, WhatsApp via provider abstractions) | Planned |
-| 13 | Audit service + observability (audit trail from events, tracing, metrics, central logs) | Planned |
-| 14 | Hardening: Testcontainers integration suites, contract tests, end-to-end tests through the gateway, security review, performance | Planned |
-| 15 | Delivery: Kubernetes manifests, GitHub Actions CD, AWS deployment plan (EKS, RDS, MSK, ElastiCache). Plan only: nothing paid is provisioned without explicit approval | Planned |
+| 2 | Infrastructure: `discovery-server`, `config-server`, `api-gateway`, docker-compose | ✅ Done (2026-12-12); Docker parts not run |
+| 3 | Auth Service: Spring Authorization Server, registration, login, password hashing, RSA JWT, JWKS, refresh rotation, logout, forgot password, rate limiting, Flyway, Postman | ✅ Done (2026-12-12); MySQL and Kafka paths not run locally |
+| 4 | Tenant Service + User Service: business registration, shops and branches, owners, managers, cashiers, accountants, role permissions, tenant isolation, shop access, onboarding | ⏭ Next |
+| 5 | Product Service: CRUD, categories, brands, units, SKU, barcode, HSN, GST rates, prices, search, CSV import, Kafka outbox | Planned |
+| 6 | Inventory Service: shop-wise stock, in, out, adjust, transfer, history, low-stock alerts, reservations (commit and release), locking, idempotency, consumers, outbox, concurrency tests | Planned |
+| 7 | Billing and POS Service: invoices, GST CGST/SGST/IGST, discounts, numbering, PDF, sales returns, credit notes, price snapshots, reservation + payment Saga | Planned |
+| 8 | Payment Service: cash, UPI, card, bank, credit; provider adapter, webhooks with signature checks, idempotency, status inquiry, refunds, settlement, reconciliation, mock provider | Planned |
+| 9 | Saga orchestration Billing ↔ Inventory ↔ Payment: persistent saga state, outbox, idempotent consumers, compensation, retry, dead-letter topics, timeout reconciliation, failure tests | Planned |
+| 10 | Customer Service + Supplier Service: CRUD, search, purchase history, ledgers, outstanding balances | Planned |
+| 11 | Purchase Service + Expense Service: POs, goods received, returns, stock via events, supplier payments, expense categories, GST info | Planned |
+| 12 | Report Service: Kafka read models, dashboard, sales, P&L, GST, stock and payment reports, CSV and PDF export, deduplication | Planned |
+| 13 | Subscription, Notification and Audit services: plans, entitlements, trials, renewals, e-mail, SMS and WhatsApp adapters, low-stock alerts, immutable audit | Planned |
+| 14 | Angular frontend aligned with the backend contracts (the existing `../smartbill-ui` uses a mock API) | Planned |
+| 15 | Testing and security review across the codebase | Planned |
+| 16 | Docker and AWS deployment: ECS Fargate, ECR, RDS, S3, CloudFront, Secrets Manager, CloudWatch; pilot and production options. Plan only: nothing paid is provisioned without explicit approval | Planned |
 
 ---
 
@@ -62,75 +64,111 @@ services. It contains no business entities.
   health check) and a `README.md`. The repository also has `.env.example` (no real credentials) and
   a GitHub Actions CI workflow (`./mvnw -B verify` on JDK 21).
 
+## Phase 3: Auth Service ✅
+
+Delivered `auth-service` (8081):
+
+- **Spring Authorization Server 1.5.8** serves the JWKS, the server metadata and
+  `client_credentials` tokens for internal services. User sessions come from the REST API.
+- **Endpoints:** register, login, refresh with rotation and reuse detection, logout, logout-all,
+  forgot-password (OTP), verify-otp (single-use reset token), reset-password, change-password, `me`.
+- **Credentials and limits:** BCrypt through a delegating encoder; lockout after 5 failures; Redis
+  fixed-window rate limits.
+- **Keys:** RSA signing keys from PEM files (`scripts/generate-jwt-keys.sh`), with rotation support.
+- **Persistence and events:** Flyway V1 and V2; events written through the outbox; a scheduled
+  clean-up job.
+- **Delivery:** Postman collection, Dockerfile, compose service, README.
+
+Changes to Phase 1 code made for this phase:
+
+- `BaseEntity` IDs are now **UUIDv7 strings (CHAR(36))** instead of `BIGINT` identity. No service
+  had used it yet. The frontend expects string IDs, and IDs must be shared across services and
+  events.
+- Added to common-library:
+  - the transactional outbox (publisher, relay, Kafka sender, DDL);
+  - `IdGenerator`;
+  - `SmartBillJwtAuthenticationConverter` and `JsonSecurityErrorHandlers`;
+  - error codes `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED` and `ACCOUNT_DISABLED`.
+- Gateway: `/api/v1/auth/logout` is public, because it is authenticated by the refresh token.
+- Dockerfiles copy the whole reactor (`COPY . .`, filtered by `.dockerignore`), so new modules need
+  no Dockerfile edits.
+
 ## Verification record
 
-Command: `./mvnw -B clean verify` from the repository root, run on 2026-12-12.
-
-| Run | JDK | Result |
-|---|---|---|
-| 1 | OpenJDK 27 (Homebrew), Maven 3.9.16 (wrapper) | BUILD SUCCESS, 40.2 s |
-| 2 | Temurin 24.0.2, Maven 3.9.16 (wrapper) | BUILD SUCCESS, 24.7 s |
-
-Test totals were identical in both runs:
+**2026-12-12, after Phase 3.** Ran `./mvnw -B clean verify` from the repository root (OpenJDK 27,
+Maven 3.9.16 wrapper): **BUILD SUCCESS**, 1 min 0 s.
 
 ```
-common-library    Tests run: 52, Failures: 0, Errors: 0, Skipped: 0
+common-library    Tests run: 61, Failures: 0, Errors: 0, Skipped: 0
 discovery-server  Tests run: 2,  Failures: 0, Errors: 0, Skipped: 0
 config-server     Tests run: 19, Failures: 0, Errors: 0, Skipped: 0
 api-gateway       Tests run: 23, Failures: 0, Errors: 0, Skipped: 0
-Total             96 tests, 0 failures
+auth-service      Tests run: 39, Failures: 0, Errors: 0, Skipped: 1
+Total             144 tests: 143 passed, 1 skipped
 ```
 
-Problems found and fixed while getting to green:
+The skipped test is `AuthMySqlContainerTest` (Testcontainers MySQL 8.4), skipped because Docker is
+not installed. It runs in CI. Auth tests use H2 in MySQL mode with the real Flyway migrations and
+`ddl-auto=validate`. That caught one real mismatch (hash columns `CHAR(64)` mapped as `VARCHAR`),
+which is now fixed. **Not verified locally:**
 
-1. A JPA test expected the cross-tenant error wrapped in another exception, but Hibernate throws it
-   directly. The test was wrong; the behaviour was correct.
-2. `DedupeResponseHeader` ran after `RequestRateLimiter` had already committed a 429, which caused an
-   `UnsupportedOperationException`. The default filters were reordered.
-3. Gateway CORS tests used the in-process `WebTestClient`, which sends requests without a host, so
-   CORS rejected them as "malformed origin". The tests now send real HTTP to the random port.
+- the migrations and schema validation on real MySQL;
+- the outbox relay sending to a real Kafka broker. The relay logic is tested with a fake sender;
+- the Redis rate-limit store. The in-memory store was tested;
+- the compose stack and the Dockerfiles.
 
-**Not verified (environment limits):**
+**2026-12-12, after Phase 2:** `./mvnw -B clean verify` ran on OpenJDK 27 (40.2 s) and Temurin
+24.0.2 (24.7 s). Both passed: 96 tests, 0 failures (common-library 52, discovery-server 2,
+config-server 19, api-gateway 23). Problems fixed along the way:
 
-- **Docker is not installed on this machine.** The `docker compose` stack, the Dockerfiles and the
-  MySQL init script inside a real MySQL container have **not** been built or run. The YAML files
-  parse, and the init script was dry-run with a stub `mysql` client: it generated all 15
-  databases, users and grants, and refused a missing password or one containing a quote.
-- **No JDK 21 is installed locally.** The code compiles with `--release 21`. CI runs on JDK 21.
+1. A JPA test expected the cross-tenant error wrapped in another exception (the test was wrong).
+2. `DedupeResponseHeader` ran after a committed 429; the default filters were reordered.
+3. Gateway CORS tests used the in-process `WebTestClient`, which sends no host; they now use real
+   HTTP.
+
+**Environment limits:** Docker is not installed and no JDK 21 is installed on this machine. Code
+compiles with `--release 21`, and CI runs JDK 21 with Docker.
 
 ## Decisions and notes for the frontend (`../smartbill-ui`)
 
-- Set the frontend API base URL to `http://localhost:8080/api/v1` (it is currently
-  `http://localhost:8080/api`).
-- Responses are wrapped in `ApiResponse<T>`, so `Api` in `src/app/core/services/api.ts` needs to
-  read `.data`. Inside it, the page shape (`items,total,page,size`, zero-based) is unchanged.
-- The frontend's `X-Shop-Id` header is honoured only for shops listed in the JWT `shop_ids` claim.
-- CORS allows `http://localhost:4200` by default (`CORS_ALLOWED_ORIGINS`).
+- **API base URL:** set it to `http://localhost:8080/api/v1` (it is currently `http://localhost:8080/api`).
+- **Response envelope:** responses are wrapped in `ApiResponse<T>`, so `Api` must read `.data`. The
+  page shape (`items,total,page,size`, zero-based) is unchanged.
+- **Auth session:** register, login and refresh return `{token, tokenType, expiresAt (epoch ms),
+  expiresIn, refreshToken, refreshExpiresAt, user}`, which is compatible with the client's
+  `AuthSession`. `user` adds `tenantId`, `roles`, `shopIds` and `emailVerified`.
+- **Role names:** the backend roles are `SUPER_ADMIN`, `SHOP_OWNER`, `MANAGER`, `CASHIER`,
+  `ACCOUNTANT` and `INVENTORY_MANAGER`. The client's `OWNER`/`ADMIN` must be mapped to these (Phase 14).
+- **Password reset is stricter than the mock:**
+  - `verify-otp` returns `data.resetToken`;
+  - `reset-password` needs `{email, resetToken, password}`;
+  - `forgot-password` answers 202 even for unknown e-mails, so the mock's "No account found" error
+    must not be shown.
+- **Refresh:** call `POST /auth/refresh` on 401 and replace both tokens; refresh tokens are single use.
+- **Logout:** call `POST /auth/logout {refreshToken}` before clearing local storage.
+- **Shop header:** `X-Shop-Id` is honoured only for shops in the JWT `shop_ids` claim. CORS allows
+  `http://localhost:4200` by default.
 
-## What Phase 3 needs
+## What Phase 4 (Tenant Service + User Service) needs
 
-1. **auth-service (8081)**
-   - Spring Authorization Server with an RSA key pair. The key comes from a mounted keystore or a
-     secret, never from the repository; plan for key rotation (`kid`).
-   - JWKS at `/oauth2/jwks`; issuer equal to `JWT_ISSUER_URI`.
-   - Access tokens carry `sub`, `tenant_id`, `roles`, `permissions` and `shop_ids`, as
-     `JwtTenantClaimsExtractor` expects.
-   - Endpoints `/api/v1/auth/login|register|refresh|forgot-password|reset-password|verify-otp|change-password`,
-     with refresh-token rotation, BCrypt or Argon2 password hashing, and lockout or throttling.
-   - Flyway schema in `smartbill_auth`.
-2. **tenant-service (8082)**
-   - Tenants, shops (GSTIN, address, state code for IGST vs CGST/SGST), and `/api/v1/settings/{key}`.
-   - Shop membership feeds the `shop_ids` claim, through auth-service calling it over OpenFeign
-     with Resilience4j, or through a replicated read model.
-3. **user-service (8083)**: users per tenant, roles (`SmartBillRole`), permissions, and shop
-   assignments.
-4. **Shared per-service setup**
-   - `spring-boot-starter-oauth2-resource-server`, plus `common-library`, which registers the
-     tenant filter.
-   - Enable `TenantEntity.TENANT_FILTER` per request: an aspect or interceptor on the Hibernate
-     `Session`.
-   - `spring.config.import: optional:configserver:` and a Eureka client.
-   - Testcontainers MySQL for repository tests. This needs Docker.
-5. **Gateway**: once auth-service exists, point `JWT_JWK_SET_URI` at it and check a real
-   login → token → protected route flow end to end.
-6. **Infrastructure**: install Docker so the compose stack can be verified (still open from Phase 2).
+1. **tenant-service (8082)**
+   - Consume `smartbill.auth.user-registered` through an idempotent consumer with a
+     `processed_events` table and a dead-letter topic, and create the tenant, its business profile
+     (GSTIN, state code) and the primary shop.
+   - Shops and branches CRUD, plus `/api/v1/settings/{key}`.
+   - Emit `tenant.shop-created`.
+2. **user-service (8083)**
+   - Staff users (owner, manager, cashier, accountant, inventory manager), invitations, shop
+     assignments and per-user permission overrides.
+   - Emit `user.access-changed`.
+3. **auth-service consumers**
+   - Apply shop-access and role changes to `auth_user_roles` and `auth_user_shops`, so tokens carry
+     the right `shop_ids`. Today a newly registered owner's token has no shops.
+   - Create staff credentials from user-service invitations.
+4. **Tenant isolation**
+   - A request-scoped aspect that enables `TenantEntity.TENANT_FILTER` from `TenantContext`.
+   - Method security (`@PreAuthorize("hasAuthority('shop:manage')")`) with
+     `SmartBillJwtAuthenticationConverter`.
+   - Cross-tenant access tests.
+5. **Infrastructure:** install Docker so `AuthMySqlContainerTest`, Testcontainers Kafka tests and the
+   compose stack can run locally.

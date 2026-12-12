@@ -23,3 +23,6 @@ target/
 # Logs
 *.log
 logs/
+
+# Locally generated keys
+secrets/

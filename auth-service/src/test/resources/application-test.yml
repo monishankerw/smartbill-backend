@@ -1,0 +1,64 @@
+# Test profile: H2 in MySQL mode with the real Flyway migrations and Hibernate schema validation,
+# an in-memory rate-limit store, an ephemeral signing key, and no Kafka/Eureka/config server.
+spring:
+  cloud:
+    config:
+      enabled: false
+  datasource:
+    url: jdbc:h2:mem:authdb;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        type:
+          preferred_instant_jdbc_type: TIMESTAMP
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  kafka:
+    bootstrap-servers: localhost:9
+  security:
+    oauth2:
+      authorizationserver:
+        issuer: https://auth.test.smartbill
+        client:
+          internal-services:
+            registration:
+              client-id: smartbill-internal
+              client-secret: "{noop}test-internal-secret"
+              client-authentication-methods: client_secret_basic
+              authorization-grant-types: client_credentials
+              scopes: internal.read,internal.write
+
+eureka:
+  client:
+    enabled: false
+
+management:
+  health:
+    redis:
+      enabled: false
+
+smartbill:
+  outbox:
+    enabled: true
+    relay:
+      enabled: false
+  auth:
+    issuer: https://auth.test.smartbill
+    maintenance-interval: PT24H
+    jwt:
+      generate-dev-key: true
+    rate-limit:
+      store: memory
+    topics:
+      create: false
+
+logging:
+  level:
+    com.smartbill: INFO

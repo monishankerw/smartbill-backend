@@ -2,21 +2,24 @@ package com.smartbill.common.entity;
 
 import com.smartbill.common.tenant.TenantContext;
 import com.smartbill.common.util.DateTimeUtils;
+import com.smartbill.common.util.IdGenerator;
 import jakarta.persistence.Column;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Version;
 import org.hibernate.Hibernate;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /**
- * Technical columns shared by every table: surrogate key, UTC audit timestamps, the acting user
- * and an optimistic-locking version.
+ * Technical columns shared by every table: a UUIDv7 primary key (stored as CHAR(36)), UTC audit
+ * timestamps, the acting user and an optimistic-locking version. IDs are strings on the wire, as
+ * the Angular client expects, and can be assigned before persisting (see {@link #ensureId()}).
  */
 @MappedSuperclass
 public abstract class BaseEntity {
@@ -24,8 +27,9 @@ public abstract class BaseEntity {
     static final String SYSTEM_USER = "system";
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "id", length = 36, nullable = false, updatable = false)
+    private UUID id;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -45,6 +49,7 @@ public abstract class BaseEntity {
 
     @PrePersist
     protected void onBasePrePersist() {
+        ensureId();
         Instant now = DateTimeUtils.nowUtc();
         String actor = TenantContext.currentUserId().orElse(SYSTEM_USER);
         createdAt = now;
@@ -59,12 +64,16 @@ public abstract class BaseEntity {
         updatedBy = TenantContext.currentUserId().orElse(SYSTEM_USER);
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    protected void setId(Long id) {
-        this.id = id;
+    /** Assigns a new ID if none is set yet and returns it; lets callers reference the row before flush. */
+    public UUID ensureId() {
+        if (id == null) {
+            id = IdGenerator.newId();
+        }
+        return id;
     }
 
     public Instant getCreatedAt() {
@@ -95,7 +104,7 @@ public abstract class BaseEntity {
         if (other == null || Hibernate.getClass(this) != Hibernate.getClass(other)) {
             return false;
         }
-        Long otherId = ((BaseEntity) other).getId();
+        UUID otherId = ((BaseEntity) other).getId();
         return id != null && id.equals(otherId);
     }
 

@@ -6,12 +6,7 @@
 # ---- build stage ---------------------------------------------------------------------------------
 FROM eclipse-temurin:21.0.13_9-jdk-alpine AS build
 WORKDIR /workspace
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-COPY common-library/ common-library/
-COPY discovery-server/ discovery-server/
-COPY config-server/ config-server/
-COPY api-gateway/ api-gateway/
+COPY . .
 RUN --mount=type=cache,target=/root/.m2 \
     ./mvnw -B -q -pl discovery-server -am package -DskipTests
 # Split the fat jar into layers so dependency layers are cached between application rebuilds.

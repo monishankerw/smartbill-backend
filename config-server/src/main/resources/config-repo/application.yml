@@ -25,6 +25,9 @@ spring:
       ddl-auto: validate
     properties:
       hibernate:
+        type:
+          # Store Instant as DATETIME(6) in UTC (not TIMESTAMP WITH TIME ZONE), on MySQL and in H2 tests.
+          preferred_instant_jdbc_type: TIMESTAMP
         jdbc:
           time_zone: UTC
           batch_size: 50

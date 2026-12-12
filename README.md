@@ -4,8 +4,8 @@ Multi-tenant SaaS for Indian grocery and retail shops: billing, inventory, purch
 reports. It is a Maven multi-module Spring Boot microservices system. The Angular client lives in
 `../smartbill-ui`.
 
-**Status:** Phases 1–2 are done: the shared library and the infrastructure services. Business services
-start in Phase 3. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
+**Status:** Phases 1–3 are done: the shared library, the infrastructure services and the auth
+service. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
 
 ## Stack
 
@@ -27,8 +27,9 @@ start in Phase 3. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
 | [discovery-server](discovery-server/README.md) | 8761 | Eureka registry (HTTP Basic) |
 | [config-server](config-server/README.md) | 8888 | Spring Cloud Config, native backend, one file per service |
 | [api-gateway](api-gateway/README.md) | 8080 | Reactive gateway: routes, JWT validation, CORS, Redis rate limiting |
+| [auth-service](auth-service/README.md) | 8081 | Registration, login, RS256 JWT + JWKS (Spring Authorization Server), refresh rotation, password reset, rate limiting |
 
-Planned business services and their ports: auth 8081, tenant 8082, user 8083, product 8084,
+Planned business services and their ports: tenant 8082, user 8083, product 8084,
 inventory 8085, billing 8086, customer 8087, supplier 8088, purchase 8089, payment 8090, expense 8091,
 report 8092, subscription 8093, notification 8094, audit 8095.
 
@@ -44,6 +45,7 @@ Everything in Docker (requires Docker Desktop or Docker Engine with Compose v2):
 
 ```bash
 cp .env.example .env        # replace every CHANGE_ME value
+scripts/generate-jwt-keys.sh   # then set AUTH_JWT_KEY_ID in .env
 docker compose up -d --build
 docker compose ps
 ```
@@ -56,6 +58,7 @@ set -a; source .env; set +a
 ./mvnw -pl discovery-server spring-boot:run
 ./mvnw -pl config-server spring-boot:run      # in a second terminal
 ./mvnw -pl api-gateway spring-boot:run        # in a third terminal
+./mvnw -pl auth-service spring-boot:run       # in a fourth terminal
 ```
 
 Checks:
@@ -64,7 +67,9 @@ Checks:
 curl -s localhost:8080/actuator/health                              # {"status":"UP"}
 curl -s -u "$EUREKA_USERNAME:$EUREKA_PASSWORD" localhost:8761/eureka/apps
 curl -s -u "$CONFIG_SERVER_USERNAME:$CONFIG_SERVER_PASSWORD" localhost:8888/billing-service/default
-curl -si localhost:8080/api/v1/products                             # 401 JSON until Phase 3 issues tokens
+curl -si localhost:8080/api/v1/products                             # 401 JSON without a token
+curl -s localhost:8080/api/v1/auth/register -H 'Content-Type: application/json' \
+  -d '{"name":"Asha","email":"asha@example.com","phone":"9876543210","password":"Str0ng-passphrase","businessName":"Asha Stores"}'
 ```
 
 ## Conventions
