@@ -1,0 +1,173 @@
+server:
+  port: ${GATEWAY_PORT:8080}
+  shutdown: graceful
+  # Only trust X-Forwarded-* when running behind a proxy you control (set to "framework" there).
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
+  max-http-request-header-size: 16KB
+  netty:
+    connection-timeout: 5s
+    idle-timeout: 60s
+
+spring:
+  application:
+    name: api-gateway
+  config:
+    # Config server is optional so the gateway also starts standalone; its api-gateway.yml overrides these defaults.
+    import: "optional:configserver:"
+  cloud:
+    config:
+      uri: ${CONFIG_SERVER_URL:http://localhost:8888}
+      username: ${CONFIG_SERVER_USERNAME:}
+      password: ${CONFIG_SERVER_PASSWORD:}
+      fail-fast: false
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: ${GATEWAY_CONNECT_TIMEOUT_MS:2000}
+            response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:10s}
+          default-filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@userOrIpKeyResolver}"
+                redis-rate-limiter.replenishRate: ${RATE_LIMIT_REPLENISH_RATE:20}
+                redis-rate-limiter.burstCapacity: ${RATE_LIMIT_BURST_CAPACITY:40}
+                redis-rate-limiter.requestedTokens: 1
+            # Must come after RequestRateLimiter: a rejected (429) response is already committed and its
+            # headers can no longer be rewritten by an outer post-filter.
+            - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials Access-Control-Expose-Headers Vary X-Correlation-Id, RETAIN_FIRST
+            - name: Retry
+              args:
+                retries: 2
+                methods: GET
+                statuses: BAD_GATEWAY,SERVICE_UNAVAILABLE
+                # Only retry when no connection was made; a timed-out request may already have side effects.
+                exceptions: java.net.ConnectException
+                backoff:
+                  firstBackoff: 100ms
+                  maxBackoff: 500ms
+                  factor: 2
+                  basedOnPreviousValue: false
+          routes:
+            - id: auth-service
+              uri: lb://auth-service
+              predicates:
+                - Path=/api/v1/auth/**,/oauth2/**,/.well-known/**
+            - id: tenant-service
+              uri: lb://tenant-service
+              predicates:
+                - Path=/api/v1/tenants/**,/api/v1/shops/**,/api/v1/settings/**
+            - id: user-service
+              uri: lb://user-service
+              predicates:
+                - Path=/api/v1/users/**,/api/v1/roles/**,/api/v1/permissions/**
+            - id: product-service
+              uri: lb://product-service
+              predicates:
+                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/brands/**,/api/v1/units/**,/api/v1/tax-rates/**
+            - id: inventory-service
+              uri: lb://inventory-service
+              predicates:
+                - Path=/api/v1/inventory/**,/api/v1/stock-movements/**
+            - id: billing-service
+              uri: lb://billing-service
+              predicates:
+                - Path=/api/v1/invoices/**,/api/v1/sales-returns/**,/api/v1/credit-notes/**
+            - id: customer-service
+              uri: lb://customer-service
+              predicates:
+                - Path=/api/v1/customers/**
+            - id: supplier-service
+              uri: lb://supplier-service
+              predicates:
+                - Path=/api/v1/suppliers/**
+            - id: purchase-service
+              uri: lb://purchase-service
+              predicates:
+                - Path=/api/v1/purchases/**,/api/v1/purchase-returns/**,/api/v1/purchase-orders/**
+            - id: payment-service
+              uri: lb://payment-service
+              predicates:
+                - Path=/api/v1/payments/**,/api/v1/refunds/**
+            - id: expense-service
+              uri: lb://expense-service
+              predicates:
+                - Path=/api/v1/expenses/**,/api/v1/expense-categories/**
+            - id: report-service
+              uri: lb://report-service
+              predicates:
+                - Path=/api/v1/reports/**,/api/v1/dashboard/**
+              metadata:
+                response-timeout: ${REPORT_RESPONSE_TIMEOUT_MS:30000}
+            - id: subscription-service
+              uri: lb://subscription-service
+              predicates:
+                - Path=/api/v1/plans/**,/api/v1/subscriptions/**,/api/v1/subscription/**
+            - id: notification-service
+              uri: lb://notification-service
+              predicates:
+                - Path=/api/v1/notifications/**
+            - id: audit-service
+              uri: lb://audit-service
+              predicates:
+                - Path=/api/v1/audit-logs/**
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # RS256 keys published by the auth service (Phase 3). Tokens are checked for signature, expiry and issuer.
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8081/oauth2/jwks}
+          issuer-uri: ${JWT_ISSUER_URI:http://localhost:8081}
+          jws-algorithms: RS256
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+  codec:
+    max-in-memory-size: 2MB
+
+smartbill:
+  gateway:
+    max-request-size: ${GATEWAY_MAX_REQUEST_SIZE:10MB}
+    public-paths:
+      - /api/v1/auth/login
+      - /api/v1/auth/register
+      - /api/v1/auth/refresh
+      - /api/v1/auth/forgot-password
+      - /api/v1/auth/reset-password
+      - /api/v1/auth/verify-otp
+      - /oauth2/token
+      - /oauth2/jwks
+      - /.well-known/**
+    public-get-paths:
+      - /api/v1/plans
+      - /api/v1/plans/**
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://${EUREKA_USERNAME}:${EUREKA_PASSWORD}@${EUREKA_HOST:localhost}:${EUREKA_PORT:8761}/eureka/
+    registry-fetch-interval-seconds: 10
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{correlationId:-}]"
+  level:
+    com.smartbill.gateway.access: INFO

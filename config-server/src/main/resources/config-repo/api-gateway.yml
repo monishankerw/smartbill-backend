@@ -1,0 +1,8 @@
+# Overrides for api-gateway when it runs with the config server.
+# Routes, security and CORS defaults live in api-gateway's own application.yml so it can also run
+# standalone; anything here wins over those defaults.
+
+smartbill:
+  gateway:
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}

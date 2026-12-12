@@ -1,0 +1,19 @@
+# purchase-service: Purchases, purchase returns.
+# Secrets are placeholders resolved from the service's own environment.
+
+server:
+  port: ${PURCHASE_SERVICE_PORT:8089}
+  shutdown: graceful
+
+spring:
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/smartbill_purchase?useSSL=${MYSQL_USE_SSL:false}&allowPublicKeyRetrieval=${MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL:true}&serverTimezone=UTC&connectionTimeZone=UTC
+    username: ${PURCHASE_DB_USERNAME:smartbill_purchase}
+    password: ${PURCHASE_DB_PASSWORD}
+  kafka:
+    consumer:
+      group-id: purchase-service
+
+smartbill:
+  service:
+    description: "Purchases, purchase returns"

@@ -1,0 +1,19 @@
+# notification-service: SMS, e-mail and WhatsApp notifications.
+# Secrets are placeholders resolved from the service's own environment.
+
+server:
+  port: ${NOTIFICATION_SERVICE_PORT:8094}
+  shutdown: graceful
+
+spring:
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/smartbill_notification?useSSL=${MYSQL_USE_SSL:false}&allowPublicKeyRetrieval=${MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL:true}&serverTimezone=UTC&connectionTimeZone=UTC
+    username: ${NOTIFICATION_DB_USERNAME:smartbill_notification}
+    password: ${NOTIFICATION_DB_PASSWORD}
+  kafka:
+    consumer:
+      group-id: notification-service
+
+smartbill:
+  service:
+    description: "SMS, e-mail and WhatsApp notifications"

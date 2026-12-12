@@ -1,0 +1,19 @@
+# inventory-service: Stock levels, movements, adjustments, transfers.
+# Secrets are placeholders resolved from the service's own environment.
+
+server:
+  port: ${INVENTORY_SERVICE_PORT:8085}
+  shutdown: graceful
+
+spring:
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/smartbill_inventory?useSSL=${MYSQL_USE_SSL:false}&allowPublicKeyRetrieval=${MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL:true}&serverTimezone=UTC&connectionTimeZone=UTC
+    username: ${INVENTORY_DB_USERNAME:smartbill_inventory}
+    password: ${INVENTORY_DB_PASSWORD}
+  kafka:
+    consumer:
+      group-id: inventory-service
+
+smartbill:
+  service:
+    description: "Stock levels, movements, adjustments, transfers"
