@@ -41,6 +41,12 @@ public interface StaffMemberRepository extends JpaRepository<StaffMember, UUID> 
     @Query("select s from StaffMember s where :role member of s.roles")
     List<StaffMember> findByRole(@Param("role") SmartBillRole role);
 
+    @Query("select s from StaffMember s where :roleId member of s.customRoleIds")
+    List<StaffMember> findByCustomRole(@Param("roleId") UUID roleId);
+
+    @Query("select count(s) > 0 from StaffMember s where :roleId member of s.customRoleIds")
+    boolean isCustomRoleInUse(@Param("roleId") UUID roleId);
+
     @Query("select s from StaffMember s where :shopId member of s.shopIds")
     List<StaffMember> findByShop(@Param("shopId") String shopId);
 }

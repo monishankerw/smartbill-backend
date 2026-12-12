@@ -35,7 +35,7 @@ spring:
                 redis-rate-limiter.requestedTokens: 1
             # Must come after RequestRateLimiter: a rejected (429) response is already committed and its
             # headers can no longer be rewritten by an outer post-filter.
-            - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials Access-Control-Expose-Headers Vary X-Correlation-Id, RETAIN_FIRST
+            - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials Access-Control-Expose-Headers Vary X-Request-Id, RETAIN_FIRST
             - name: Retry
               args:
                 retries: 2
@@ -52,11 +52,11 @@ spring:
             - id: auth-service
               uri: lb://auth-service
               predicates:
-                - Path=/api/v1/auth/**,/oauth2/**,/.well-known/**
+                - Path=/api/v1/auth/**
             - id: tenant-service
               uri: lb://tenant-service
               predicates:
-                - Path=/api/v1/tenants/**,/api/v1/shops/**,/api/v1/settings/**
+                - Path=/api/v1/tenants/**,/api/v1/shops/**,/api/v1/settings/business,/api/v1/settings/invoice,/api/v1/settings/tax
             - id: user-service
               uri: lb://user-service
               predicates:
@@ -64,11 +64,11 @@ spring:
             - id: product-service
               uri: lb://product-service
               predicates:
-                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/brands/**,/api/v1/units/**,/api/v1/tax-rates/**
+                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/brands/**,/api/v1/units/**
             - id: inventory-service
               uri: lb://inventory-service
               predicates:
-                - Path=/api/v1/inventory/**,/api/v1/stock-movements/**
+                - Path=/api/v1/inventory/**
             - id: billing-service
               uri: lb://billing-service
               predicates:
@@ -84,11 +84,11 @@ spring:
             - id: purchase-service
               uri: lb://purchase-service
               predicates:
-                - Path=/api/v1/purchases/**,/api/v1/purchase-returns/**,/api/v1/purchase-orders/**
+                - Path=/api/v1/purchase-orders/**,/api/v1/purchases/**,/api/v1/purchase-returns/**
             - id: payment-service
               uri: lb://payment-service
               predicates:
-                - Path=/api/v1/payments/**,/api/v1/refunds/**
+                - Path=/api/v1/payments/**,/api/v1/refunds/**,/api/v1/settings/payment
             - id: expense-service
               uri: lb://expense-service
               predicates:
@@ -96,21 +96,29 @@ spring:
             - id: report-service
               uri: lb://report-service
               predicates:
-                - Path=/api/v1/reports/**,/api/v1/dashboard/**
+                - Path=/api/v1/dashboard/**,/api/v1/reports/**
               metadata:
                 response-timeout: ${REPORT_RESPONSE_TIMEOUT_MS:30000}
             - id: subscription-service
               uri: lb://subscription-service
               predicates:
-                - Path=/api/v1/plans/**,/api/v1/subscriptions/**,/api/v1/subscription/**
+                - Path=/api/v1/subscriptions/**
             - id: notification-service
               uri: lb://notification-service
               predicates:
-                - Path=/api/v1/notifications/**
+                - Path=/api/v1/notifications/**,/api/v1/settings/notifications
             - id: audit-service
               uri: lb://audit-service
               predicates:
-                - Path=/api/v1/audit-logs/**
+                - Path=/api/v1/audit/**
+            - id: payment-webhooks
+              uri: lb://payment-service
+              predicates:
+                - Path=/webhooks/v1/payments/**,/webhooks/v1/refunds/**,/webhooks/v1/settlements/**
+            - id: notification-webhooks
+              uri: lb://notification-service
+              predicates:
+                - Path=/webhooks/v1/notifications/**
   security:
     oauth2:
       resourceserver:
@@ -132,20 +140,19 @@ smartbill:
   gateway:
     max-request-size: ${GATEWAY_MAX_REQUEST_SIZE:10MB}
     public-paths:
-      - /api/v1/auth/login
       - /api/v1/auth/register
+      - /api/v1/auth/login
       - /api/v1/auth/refresh
       - /api/v1/auth/logout
       - /api/v1/auth/forgot-password
-      - /api/v1/auth/reset-password
       - /api/v1/auth/verify-otp
+      - /api/v1/auth/reset-password
       - /api/v1/auth/accept-invitation
-      - /oauth2/token
-      - /oauth2/jwks
-      - /.well-known/**
+      # Provider callbacks carry no JWT; the payment/notification services verify their signatures.
+      - /webhooks/v1/**
     public-get-paths:
-      - /api/v1/plans
-      - /api/v1/plans/**
+      - /api/v1/subscriptions/plans
+      - /api/v1/subscriptions/plans/**
     cors:
       allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
 
@@ -170,6 +177,6 @@ management:
 
 logging:
   pattern:
-    level: "%5p [${spring.application.name:},%X{correlationId:-}]"
+    level: "%5p [${spring.application.name:},%X{requestId:-}]"
   level:
     com.smartbill.gateway.access: INFO

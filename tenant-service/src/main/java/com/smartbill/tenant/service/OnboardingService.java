@@ -66,7 +66,9 @@ public class OnboardingService {
                 event.email());
         tenants.save(tenant);
 
-        Shop primary = new Shop(event.businessName().trim(), "MAIN", true);
+        Shop primary = event.primaryShopId() == null
+                ? new Shop(event.businessName().trim(), "MAIN", true)
+                : new Shop(uuid(event.primaryShopId(), "primaryShopId"), event.businessName().trim(), "MAIN", true);
         primary.update(event.businessName().trim(), event.gstin(), event.phone(), event.email(), null, null,
                 IndianStates.codeFromGstin(event.gstin()).flatMap(IndianStates::nameForCode).orElse(null), null,
                 event.name());
@@ -76,6 +78,14 @@ public class OnboardingService {
         events.shop(primary, TenantEvents.SHOP_CREATED);
         log.info("Onboarded tenant {} for owner {} with primary shop {}", tenantId, ownerId, primary.getId());
         return true;
+    }
+
+    /** {@code POST /internal/v1/tenants}: same as the registration event; true if newly created. */
+    @Transactional
+    public boolean createFromInternal(TenantDtos.CreateTenantRequest request) {
+        return onUserRegistered(new TenantEvents.UserRegistered(request.ownerUserId(), request.tenantId(),
+                request.ownerName(), request.email(), request.phone(), request.businessName(), request.gstin(),
+                request.primaryShopId(), DateTimeUtils.nowUtc()));
     }
 
     @Transactional(readOnly = true)

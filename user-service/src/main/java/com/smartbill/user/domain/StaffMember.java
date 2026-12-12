@@ -56,6 +56,12 @@ public class StaffMember extends TenantEntity {
     private Set<SmartBillRole> roles = new LinkedHashSet<>();
 
     @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "staff_custom_roles", joinColumns = @JoinColumn(name = "staff_id"))
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "role_id", length = 36, nullable = false)
+    private Set<UUID> customRoleIds = new LinkedHashSet<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "staff_shops", joinColumns = @JoinColumn(name = "staff_id"))
     @Column(name = "shop_id", length = 64, nullable = false)
     private Set<String> shopIds = new LinkedHashSet<>();
@@ -101,6 +107,15 @@ public class StaffMember extends TenantEntity {
     public void replaceShops(Set<String> newShops) {
         shopIds.clear();
         shopIds.addAll(newShops);
+    }
+
+    public void replaceCustomRoles(Set<UUID> roleIds) {
+        customRoleIds.clear();
+        customRoleIds.addAll(roleIds);
+    }
+
+    public Set<UUID> getCustomRoleIds() {
+        return Set.copyOf(customRoleIds);
     }
 
     public boolean addShop(String shopId) {

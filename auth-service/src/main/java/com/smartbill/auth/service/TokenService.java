@@ -115,7 +115,7 @@ public class TokenService {
     private AuthSessionResponse issue(UserAccount user, boolean rememberMe, UUID familyId, Instant familyExpiresAt,
                                       ClientInfo client, Instant now) {
         Instant accessExpiresAt = now.plus(properties.getAccessTokenTtl());
-        String accessToken = encodeAccessToken(user, now, accessExpiresAt);
+        String accessToken = encodeAccessToken(user, familyId, now, accessExpiresAt);
 
         String refreshValue = SecureTokens.newOpaqueToken();
         Instant refreshExpiresAt = now.plus(rememberMe ? properties.getRefreshTokenTtl()
@@ -135,7 +135,12 @@ public class TokenService {
                 UserProfileResponse.from(user), refreshId);
     }
 
-    String encodeAccessToken(UserAccount user, Instant issuedAt, Instant expiresAt) {
+    /** Claim naming the session (refresh-token family) a token belongs to, for {@code GET /auth/sessions}. */
+    public static final String SESSION_ID_CLAIM = "sid";
+
+    String encodeAccessToken(UserAccount user, UUID sessionId, Instant issuedAt, Instant expiresAt) {
+        java.util.Set<String> permissions = new java.util.TreeSet<>(RolePermissions.forRoles(user.getRoles()));
+        permissions.addAll(user.getExtraPermissions());
         List<String> roles = user.getRoles().stream().sorted().map(SmartBillRole::name).toList();
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(properties.getIssuer())
@@ -146,7 +151,8 @@ public class TokenService {
                 .expiresAt(expiresAt)
                 .id(IdGenerator.newId().toString())
                 .claim(JwtClaimNames.ROLES, roles)
-                .claim(JwtClaimNames.PERMISSIONS, List.copyOf(RolePermissions.forRoles(user.getRoles())))
+                .claim(JwtClaimNames.PERMISSIONS, List.copyOf(permissions))
+                .claim(SESSION_ID_CLAIM, sessionId.toString())
                 .claim(JwtClaimNames.SHOP_IDS, user.getShopIds().stream().sorted().toList())
                 .claim("email", user.getEmail())
                 .claim("name", user.getFullName())

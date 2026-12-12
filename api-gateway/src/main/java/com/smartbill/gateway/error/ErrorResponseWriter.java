@@ -29,12 +29,12 @@ public class ErrorResponseWriter {
         if (response.isCommitted()) {
             return Mono.empty();
         }
-        String correlationId = exchange.getAttribute(CorrelationIdUtils.REQUEST_ATTRIBUTE);
+        String requestId = exchange.getAttribute(CorrelationIdUtils.REQUEST_ATTRIBUTE);
         response.setStatusCode(code.status());
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         byte[] body;
         try {
-            body = objectMapper.writeValueAsBytes(ApiResponse.error(code, message, null, correlationId));
+            body = objectMapper.writeValueAsBytes(ApiResponse.error(code, message, null, requestId));
         } catch (JsonProcessingException e) {
             body = ("{\"success\":false,\"errorCode\":\"" + code.name() + "\"}").getBytes(StandardCharsets.UTF_8);
         }

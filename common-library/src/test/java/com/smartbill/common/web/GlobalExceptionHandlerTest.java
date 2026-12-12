@@ -66,13 +66,13 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void notFoundIsMappedTo404WithCorrelationId() throws Exception {
-        mvc.perform(get("/items/1").header("X-Correlation-Id", "test-corr-0001"))
+        mvc.perform(get("/items/1").header("X-Request-Id", "test-corr-0001"))
                 .andExpect(status().isNotFound())
-                .andExpect(header().string("X-Correlation-Id", "test-corr-0001"))
+                .andExpect(header().string("X-Request-Id", "test-corr-0001"))
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.errorCode").value("RESOURCE_NOT_FOUND"))
                 .andExpect(jsonPath("$.message").value("Item not found with id 1"))
-                .andExpect(jsonPath("$.correlationId").value("test-corr-0001"));
+                .andExpect(jsonPath("$.requestId").value("test-corr-0001"));
     }
 
     @Test

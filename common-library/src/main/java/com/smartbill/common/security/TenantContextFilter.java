@@ -3,8 +3,10 @@ package com.smartbill.common.security;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartbill.common.correlation.CorrelationIdUtils;
 import com.smartbill.common.dto.ApiResponse;
+import com.smartbill.common.exception.ForbiddenException;
 import com.smartbill.common.exception.SmartBillException;
 import com.smartbill.common.tenant.TenantContext;
+import com.smartbill.common.tenant.TenantPrincipal;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -41,8 +43,12 @@ public class TenantContextFilter extends OncePerRequestFilter {
             return;
         }
         try {
-            TenantContext.set(JwtTenantClaimsExtractor.extract(
-                    jwtAuthentication.getToken().getClaims(), request.getHeader(JwtClaimNames.SHOP_HEADER)));
+            if (InternalApi.SERVICE_TOKEN.equals(jwtAuthentication.getToken().getClaimAsString(InternalApi.TOKEN_USE_CLAIM))) {
+                TenantContext.set(servicePrincipal(request, jwtAuthentication.getToken().getSubject()));
+            } else {
+                TenantContext.set(JwtTenantClaimsExtractor.extract(
+                        jwtAuthentication.getToken().getClaims(), request.getHeader(JwtClaimNames.SHOP_HEADER)));
+            }
         } catch (SmartBillException e) {
             writeError(request, response, e);
             return;
@@ -54,14 +60,27 @@ public class TenantContextFilter extends OncePerRequestFilter {
         }
     }
 
+    /**
+     * Service tokens may only call {@code /internal/**}; there the tenant comes from
+     * {@link InternalApi#TENANT_HEADER} (the gateway never forwards that header nor routes internal paths).
+     */
+    private static TenantPrincipal servicePrincipal(HttpServletRequest request, String clientId) {
+        if (!InternalApi.isInternalPath(request.getRequestURI())) {
+            throw new ForbiddenException("Service tokens may only call internal APIs");
+        }
+        String tenantId = request.getHeader(InternalApi.TENANT_HEADER);
+        return new TenantPrincipal("service:" + clientId, tenantId == null || tenantId.isBlank() ? null : tenantId.trim(),
+                java.util.Set.of(), java.util.Set.of(), java.util.Set.of(), null);
+    }
+
     private void writeError(HttpServletRequest request, HttpServletResponse response, SmartBillException e)
             throws IOException {
         Object attribute = request.getAttribute(CorrelationIdUtils.REQUEST_ATTRIBUTE);
-        String correlationId = attribute != null ? attribute.toString() : CorrelationIdUtils.currentOrNull();
+        String requestId = attribute != null ? attribute.toString() : CorrelationIdUtils.currentOrNull();
         response.setStatus(e.getErrorCode().status().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         objectMapper.writeValue(response.getOutputStream(),
-                ApiResponse.error(e.getErrorCode(), e.getMessage(), null, correlationId));
+                ApiResponse.error(e.getErrorCode(), e.getMessage(), null, requestId));
     }
 }

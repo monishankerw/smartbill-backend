@@ -9,23 +9,22 @@ import com.smartbill.user.web.dto.StaffDtos;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
-/** Staff users of the caller's tenant ({@code /api/v1/users}) and the role catalogue. */
+/** Staff users of the caller's tenant ({@code /api/v1/users}, per the API catalog). */
 @RestController
-@RequestMapping("/api/v1")
+@RequestMapping("/api/v1/users")
 public class StaffController {
 
     private final StaffService staff;
@@ -34,7 +33,15 @@ public class StaffController {
         this.staff = staff;
     }
 
-    @GetMapping("/users")
+    /** Invites a staff member (no password: they receive a set-password link). */
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('user:manage')")
+    public ApiResponse<StaffDtos.StaffResponse> create(@Valid @RequestBody StaffDtos.CreateStaffRequest request) {
+        return ApiResponse.success(staff.invite(request), "Invitation sent");
+    }
+
+    @GetMapping
     @PreAuthorize("hasAuthority('user:manage')")
     public ApiResponse<PaginatedResponse<StaffDtos.StaffResponse>> list(
             @RequestParam(required = false) String q, @RequestParam(required = false) SmartBillRole role,
@@ -43,50 +50,63 @@ public class StaffController {
         return ApiResponse.success(staff.list(q, role, status, page, size));
     }
 
-    @GetMapping("/users/me")
+    @GetMapping("/me")
     public ApiResponse<StaffDtos.StaffResponse> me() {
         return ApiResponse.success(staff.me());
     }
 
-    @GetMapping("/users/{id}")
+    @PutMapping("/me")
+    public ApiResponse<StaffDtos.StaffResponse> updateMe(@Valid @RequestBody StaffDtos.UpdateProfileRequest request) {
+        return ApiResponse.success(staff.updateMe(request), "Profile updated");
+    }
+
+    @GetMapping("/{id}")
     public ApiResponse<StaffDtos.StaffResponse> get(@PathVariable UUID id) {
         return ApiResponse.success(staff.get(id));
     }
 
-    @PostMapping("/users")
-    @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('user:manage')")
-    public ApiResponse<StaffDtos.StaffResponse> invite(@Valid @RequestBody StaffDtos.CreateStaffRequest request) {
-        return ApiResponse.success(staff.invite(request), "Invitation sent");
-    }
-
-    @PatchMapping("/users/{id}")
+    @PutMapping("/{id}")
     public ApiResponse<StaffDtos.StaffResponse> update(@PathVariable UUID id,
                                                        @Valid @RequestBody StaffDtos.UpdateStaffRequest request) {
         return ApiResponse.success(staff.update(id, request), "Saved");
     }
 
-    /** Deactivates the user (soft delete); the auth service revokes their sessions. */
-    @DeleteMapping("/users/{id}")
+    /** {@code {"status":"ACTIVE"|"DISABLED"}}; deactivation revokes the user's sessions. */
+    @PatchMapping("/{id}/status")
     @PreAuthorize("hasAuthority('user:manage')")
-    public ApiResponse<StaffDtos.StaffResponse> deactivate(@PathVariable UUID id) {
-        return ApiResponse.success(staff.setActive(id, false), "User deactivated");
+    public ApiResponse<StaffDtos.StaffResponse> changeStatus(@PathVariable UUID id,
+                                                             @Valid @RequestBody StaffDtos.StatusRequest request) {
+        return ApiResponse.success(staff.setStatus(id, request.status()), "Status changed");
     }
 
-    @PostMapping("/users/{id}/activate")
-    @PreAuthorize("hasAuthority('user:manage')")
-    public ApiResponse<StaffDtos.StaffResponse> activate(@PathVariable UUID id) {
-        return ApiResponse.success(staff.setActive(id, true), "User activated");
+    @GetMapping("/{id}/shops")
+    public ApiResponse<StaffDtos.UserShopsResponse> shops(@PathVariable UUID id) {
+        return ApiResponse.success(staff.shopsOf(id));
     }
 
-    @PostMapping("/users/{id}/resend-invitation")
+    @PutMapping("/{id}/shops")
+    @PreAuthorize("hasAuthority('user:manage')")
+    public ApiResponse<StaffDtos.UserShopsResponse> assignShops(@PathVariable UUID id,
+                                                                @Valid @RequestBody StaffDtos.AssignShopsRequest request) {
+        return ApiResponse.success(staff.assignShops(id, request), "Shops assigned");
+    }
+
+    @GetMapping("/{id}/roles")
+    public ApiResponse<StaffDtos.UserRolesResponse> roles(@PathVariable UUID id) {
+        return ApiResponse.success(staff.rolesOf(id));
+    }
+
+    @PutMapping("/{id}/roles")
+    @PreAuthorize("hasAuthority('user:manage')")
+    public ApiResponse<StaffDtos.UserRolesResponse> assignRoles(@PathVariable UUID id,
+                                                                @Valid @RequestBody StaffDtos.AssignRolesRequest request) {
+        return ApiResponse.success(staff.assignRoles(id, request), "Roles assigned");
+    }
+
+    /** Extension: send the invitation link again. */
+    @PostMapping("/{id}/resend-invitation")
     @PreAuthorize("hasAuthority('user:manage')")
     public ApiResponse<StaffDtos.StaffResponse> resendInvitation(@PathVariable UUID id) {
         return ApiResponse.success(staff.resendInvitation(id), "Invitation sent again");
-    }
-
-    @GetMapping("/roles")
-    public ApiResponse<List<StaffDtos.RoleResponse>> roles() {
-        return ApiResponse.success(staff.roles());
     }
 }

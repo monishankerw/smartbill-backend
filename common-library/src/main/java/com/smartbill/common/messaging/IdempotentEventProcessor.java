@@ -38,8 +38,8 @@ public class IdempotentEventProcessor {
     /** @return true if the handler ran, false if the event had already been processed */
     public boolean process(String consumer, IncomingEvent event, Consumer<IncomingEvent> handler) {
         String previousCorrelation = MDC.get(CorrelationIdUtils.MDC_KEY);
-        if (event.correlationId() != null) {
-            MDC.put(CorrelationIdUtils.MDC_KEY, event.correlationId());
+        if (event.requestId() != null) {
+            MDC.put(CorrelationIdUtils.MDC_KEY, event.requestId());
         }
         try {
             TenantPrincipal principal = event.tenantId() == null ? null : TenantPrincipal.system(event.tenantId());

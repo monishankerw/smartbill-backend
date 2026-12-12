@@ -33,6 +33,26 @@ public final class TenantDtos {
         }
     }
 
+    /** {@code PATCH /tenants/{id}/status} (platform admin). */
+    public record TenantStatusRequest(@jakarta.validation.constraints.NotNull com.smartbill.tenant.domain.TenantStatus status,
+                                      @jakarta.validation.constraints.Size(max = 255) String reason) {
+    }
+
+    public record TenantStatusResponse(String tenantId, String status, String onboardingStatus) {
+    }
+
+    /** {@code POST /internal/v1/tenants}: synchronous onboarding, same data as {@code auth.user-registered}. */
+    public record CreateTenantRequest(
+            @jakarta.validation.constraints.NotBlank String tenantId,
+            @jakarta.validation.constraints.NotBlank String ownerUserId,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 120) String ownerName,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 150) String businessName,
+            @jakarta.validation.constraints.Size(max = 15) String gstin,
+            @jakarta.validation.constraints.Size(max = 20) String phone,
+            @jakarta.validation.constraints.Size(max = 254) String email,
+            String primaryShopId) {
+    }
+
     public record OnboardingStep(String key, String label, boolean done) {
     }
 

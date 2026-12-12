@@ -34,6 +34,12 @@ public class TenantEventPublisher {
                 tenantId, new TenantEvents.OnboardingCompleted(tenantId, tenant.getOnboardingCompletedAt()));
     }
 
+    public void statusChanged(Tenant tenant, String reason) {
+        String tenantId = tenant.getId().toString();
+        outbox.publish(properties.getTopics().getTenants(), "tenant", tenantId, TenantEvents.STATUS_CHANGED, 1, tenantId,
+                new TenantEvents.StatusChanged(tenantId, tenant.getStatus().name(), reason, DateTimeUtils.nowUtc()));
+    }
+
     public void shop(Shop shop, String eventType) {
         String shopId = shop.ensureId().toString();
         outbox.publish(properties.getTopics().getShops(), "shop", shopId, eventType, 1, shop.getTenantId(),

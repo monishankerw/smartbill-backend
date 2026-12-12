@@ -90,4 +90,32 @@ class TenantContextFilterTest {
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(seen.get()).isNull();
     }
+
+    private static void authenticateService() {
+        Jwt jwt = Jwt.withTokenValue("token").header("alg", "RS256").subject("smartbill-internal")
+                .claim("token_use", "service").claim("scope", "internal.read internal.write")
+                .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(300)).build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
+    }
+
+    @Test
+    void serviceTokensActForTheTenantHeaderOnInternalPathsOnly() throws Exception {
+        authenticateService();
+        MockHttpServletRequest internal = new MockHttpServletRequest("GET", "/internal/v1/shops/1");
+        internal.setRequestURI("/internal/v1/shops/1");
+        internal.addHeader("X-Tenant-Id", "tenant-x");
+        AtomicReference<TenantPrincipal> seen = new AtomicReference<>();
+        filter.doFilter(internal, new MockHttpServletResponse(), capturing(seen));
+        assertThat(seen.get().tenantId()).isEqualTo("tenant-x");
+        assertThat(seen.get().userId()).isEqualTo("service:smartbill-internal");
+
+        MockHttpServletRequest publicApi = new MockHttpServletRequest("GET", "/api/v1/shops");
+        publicApi.setRequestURI("/api/v1/shops");
+        publicApi.addHeader("X-Tenant-Id", "tenant-x");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        AtomicReference<TenantPrincipal> none = new AtomicReference<>();
+        filter.doFilter(publicApi, response, capturing(none));
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(none.get()).isNull();
+    }
 }

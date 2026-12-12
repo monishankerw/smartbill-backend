@@ -37,6 +37,12 @@ final class TestSupport {
         }).authorities(token -> new SmartBillJwtAuthenticationConverter().convert(token).getAuthorities());
     }
 
+    /** A client_credentials token of an internal service. */
+    static RequestPostProcessor service(String scope) {
+        return jwt().jwt(j -> j.subject("smartbill-internal").claim("token_use", "service").claim("scope", scope))
+                .authorities(token -> new SmartBillJwtAuthenticationConverter().convert(token).getAuthorities());
+    }
+
     static RequestPostProcessor owner(Fixture f) {
         return user(f.tenantId, f.ownerId, List.of("SHOP_OWNER"), List.of());
     }
@@ -46,7 +52,7 @@ final class TestSupport {
             return MAPPER.writeValueAsString(new EventEnvelope<>(UUID.randomUUID(), TenantEvents.AUTH_USER_REGISTERED, 1,
                     tenantId, "user", ownerId, Instant.now(), "corr-test-0001",
                     new TenantEvents.UserRegistered(ownerId, tenantId, "Asha Verma", "asha@example.com",
-                            "+919876543210", businessName, gstin, Instant.now())));
+                            "+919876543210", businessName, gstin, UUID.randomUUID().toString(), Instant.now())));
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

@@ -50,6 +50,24 @@ public final class AuthDtos {
             @NotBlank @Size(max = 128) String password) {
     }
 
+    public record SendOtpRequest(@jakarta.validation.constraints.NotNull com.smartbill.auth.domain.OtpPurpose purpose) {
+    }
+
+    public record VerifyCodeRequest(
+            @NotBlank @Pattern(regexp = "\\d{4,10}", message = "must be the numeric code you received") String otp) {
+    }
+
+    /** {@code POST /internal/v1/auth/accounts}; the tenant comes from the X-Tenant-Id header. */
+    public record CreateAccountRequest(
+            @NotBlank @Size(max = 36) String userId,
+            @NotBlank @Size(max = 120) String name,
+            @NotBlank @Email @Size(max = 254) String email,
+            @Size(max = 20) String phone,
+            java.util.List<String> roles,
+            java.util.List<String> shopIds,
+            java.util.List<String> customPermissions) {
+    }
+
     public record AcceptInvitationRequest(
             @NotBlank @Size(max = 128) String token,
             @NotBlank @Size(max = 128) String password) {

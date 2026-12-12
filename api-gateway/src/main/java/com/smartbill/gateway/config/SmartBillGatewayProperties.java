@@ -71,8 +71,8 @@ public class SmartBillGatewayProperties {
         private List<String> allowedOrigins = new ArrayList<>(List.of("http://localhost:4200"));
         private List<String> allowedMethods = new ArrayList<>(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         private List<String> allowedHeaders = new ArrayList<>(List.of("Authorization", "Content-Type", "Accept",
-                "X-Shop-Id", "X-Correlation-Id", "X-Requested-With", "Idempotency-Key"));
-        private List<String> exposedHeaders = new ArrayList<>(List.of("X-Correlation-Id", "X-RateLimit-Remaining",
+                "X-Shop-Id", "X-Request-Id", "X-Requested-With", "Idempotency-Key"));
+        private List<String> exposedHeaders = new ArrayList<>(List.of("X-Request-Id", "X-RateLimit-Remaining",
                 "X-RateLimit-Replenish-Rate", "X-RateLimit-Burst-Capacity", "Content-Disposition"));
         /** The SPA sends bearer tokens, not cookies, so credentials stay off by default. */
         private boolean allowCredentials = false;

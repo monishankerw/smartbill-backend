@@ -44,7 +44,7 @@ public class RequestLoggingWebFilter implements WebFilter {
         HttpStatusCode status = exchange.getResponse().getStatusCode();
         Route route = exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
         InetSocketAddress remote = exchange.getRequest().getRemoteAddress();
-        log.info("{} {} -> {} in {} ms [route={}, client={}, correlationId={}]{}",
+        log.info("{} {} -> {} in {} ms [route={}, client={}, requestId={}]{}",
                 exchange.getRequest().getMethod(),
                 exchange.getRequest().getPath().value(),
                 status != null ? status.value() : "-",

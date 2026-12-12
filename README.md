@@ -74,10 +74,19 @@ curl -s localhost:8080/api/v1/auth/register -H 'Content-Type: application/json' 
   -d '{"name":"Asha","email":"asha@example.com","phone":"9876543210","password":"Str0ng-passphrase","businessName":"Asha Stores"}'
 ```
 
+## API contract
+
+[`API_CONTRACT.md`](API_CONTRACT.md) lists every endpoint from the user's catalog
+(`docs/api-catalog.md`), with its access rule and implementation status. The consolidated Postman
+collection is [`postman/SmartBill.postman_collection.json`](postman/SmartBill.postman_collection.json).
+Regenerate both with `python3 scripts/api_contract.py` after implementing endpoints.
+
 ## Conventions
 
-- APIs live under `/api/v1/`. Responses use `ApiResponse<T>`; lists use `PaginatedResponse<T>`
-  (`items,total,page,size`, zero-based `page`).
+- APIs live under `/api/v1/`, with exact names and methods from the catalog. Responses use the envelope
+  `{success, message, data, errorCode, requestId, timestamp}`; lists return
+  `{items,total,page,size,totalPages}` with a zero-based `page`. Request IDs travel as `X-Request-Id`.
+- `/internal/v1/**` is backend-only: service tokens, never routed by the gateway.
 - Money is `BigDecimal` with two decimals and HALF_UP rounding (`MoneyUtils`). Never use `double`.
 - Timestamps are UTC `Instant`s. A shop's zone (Asia/Kolkata) is only applied for day boundaries and display.
 - The tenant ID comes only from the verified JWT `tenant_id` claim. A client-sent `X-Tenant-Id` is

@@ -103,4 +103,4 @@ resilience4j:
 
 logging:
   pattern:
-    level: "%5p [${spring.application.name:},%X{correlationId:-},%X{traceId:-}]"
+    level: "%5p [${spring.application.name:},%X{requestId:-},%X{traceId:-}]"

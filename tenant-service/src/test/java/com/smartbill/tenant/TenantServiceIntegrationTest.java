@@ -20,7 +20,6 @@ import static com.smartbill.tenant.TestSupport.owner;
 import static com.smartbill.tenant.TestSupport.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -73,6 +72,8 @@ class TenantServiceIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from tenants where id = ?", Integer.class, f.tenantId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from shops where tenant_id = ?", Integer.class, f.tenantId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select state_code from tenants where id = ?", String.class, f.tenantId)).isEqualTo("27");
+        String announced = com.jayway.jsonpath.JsonPath.read(event, "$.payload.primaryShopId");
+        assertThat(primaryShopId(f)).as("primary shop uses the ID already in the owner's token").isEqualTo(announced);
         assertThat(jdbc.queryForList("select event_type from outbox_events where tenant_id = ? order by created_at",
                 String.class, f.tenantId)).containsExactly("tenant.tenant-created", "tenant.shop-created");
         assertThat(jdbc.queryForObject("select topic from outbox_events where tenant_id = ? and event_type = 'tenant.shop-created'",
@@ -120,19 +121,24 @@ class TenantServiceIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("state"));
 
-        mvc.perform(patch("/api/v1/shops/" + branch).with(owner(f)).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"managerName\":\"Ravi\",\"gstin\":\"29ABCDE1234F1Z5\"}"))
+        mvc.perform(put("/api/v1/shops/" + branch).with(owner(f)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Pune Branch\",\"managerName\":\"Ravi\",\"gstin\":\"29ABCDE1234F1Z5\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.managerName").value("Ravi"))
                 .andExpect(jsonPath("$.data.stateCode").value("29"))
                 .andExpect(jsonPath("$.data.name").value("Pune Branch"));
 
         String primary = primaryShopId(f);
-        mvc.perform(delete("/api/v1/shops/" + primary).with(owner(f))).andExpect(status().isUnprocessableEntity());
+        mvc.perform(patch("/api/v1/shops/" + primary + "/status").with(owner(f)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"INACTIVE\"}")).andExpect(status().isUnprocessableEntity());
+        mvc.perform(put("/api/v1/shops/" + branch).with(owner(f)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Pune Branch\",\"code\":\"XX99\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("code"));
         mvc.perform(post("/api/v1/shops/" + branch + "/primary").with(owner(f)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.isPrimary").value(true));
         assertThat(primaryShopId(f)).isEqualTo(branch);
-        mvc.perform(delete("/api/v1/shops/" + primary).with(owner(f)))
+        mvc.perform(patch("/api/v1/shops/" + primary + "/status").with(owner(f)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"INACTIVE\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.active").value(false));
         mvc.perform(get("/api/v1/shops?active=true").with(owner(f))).andExpect(jsonPath("$.data.total").value(1));
         assertThat(jdbc.queryForObject(
@@ -155,18 +161,25 @@ class TenantServiceIntegrationTest {
                 .andExpect(jsonPath("$.errorCode").value("SHOP_ACCESS_DENIED"));
         mvc.perform(post("/api/v1/shops").with(cashier).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"X\"}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(patch("/api/v1/shops/" + branch).with(cashier).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/v1/shops/" + branch).with(cashier).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"X\"}"))
                 .andExpect(status().isForbidden());
 
         var manager = user(f.tenantId, UUID.randomUUID().toString(), List.of("MANAGER"), List.of(branch));
-        mvc.perform(patch("/api/v1/shops/" + branch).with(manager).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"phone\":\"+919812345678\"}"))
+        mvc.perform(put("/api/v1/shops/" + branch).with(manager).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Counter 2\",\"phone\":\"+919812345678\"}"))
                 .andExpect(status().isOk());
-        mvc.perform(patch("/api/v1/shops/" + primary).with(manager).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"phone\":\"+919812345678\"}"))
+        mvc.perform(put("/api/v1/shops/" + primary).with(manager).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"X\",\"phone\":\"+919812345678\"}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(delete("/api/v1/shops/" + branch).with(manager)).andExpect(status().isForbidden());
+        mvc.perform(patch("/api/v1/shops/" + branch + "/status").with(manager).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"INACTIVE\"}")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/shops/" + branch + "/profile").with(cashier))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.businessName").value("Verma Kirana Store"))
+                .andExpect(jsonPath("$.data.gstin").value("27ABCDE1234F1Z5"))
+                .andExpect(jsonPath("$.data.shopName").value("Counter 2"));
+        mvc.perform(get("/api/v1/shops/" + primary + "/profile").with(cashier)).andExpect(status().isForbidden());
     }
 
     @Test
@@ -177,9 +190,11 @@ class TenantServiceIntegrationTest {
 
         mvc.perform(get("/api/v1/shops/" + shopOfA).with(owner(b)))
                 .andExpect(status().isNotFound());
-        mvc.perform(patch("/api/v1/shops/" + shopOfA).with(owner(b)).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/v1/shops/" + shopOfA).with(owner(b)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Hijacked\"}"))
                 .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/tenants/" + a.tenantId).with(owner(b))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/tenants/" + b.tenantId).with(owner(b))).andExpect(status().isOk());
         mvc.perform(get("/api/v1/shops").with(owner(b)))
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].id").value(primaryShopId(b)));
@@ -208,17 +223,15 @@ class TenantServiceIntegrationTest {
         mvc.perform(put("/api/v1/settings/tax").with(owner(f)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"gstRegistered\":true,\"pricesIncludeTax\":false,\"defaultTaxRate\":5,\"defaultSupply\":\"INTRA_STATE\",\"enableCess\":false}"))
                 .andExpect(status().isOk());
-        mvc.perform(get("/api/v1/settings").with(owner(f)))
-                .andExpect(jsonPath("$.data.tax.defaultTaxRate").value(5))
-                .andExpect(jsonPath("$.data.invoice.invoicePrefix").value("INV"))
-                .andExpect(jsonPath("$.data.businessProfile.businessName").value("Verma Kirana Store"));
+        mvc.perform(get("/api/v1/settings/tax").with(owner(f))).andExpect(jsonPath("$.data.defaultTaxRate").value(5));
+        mvc.perform(get("/api/v1/settings/invoice").with(owner(f))).andExpect(jsonPath("$.data.invoicePrefix").value("INV"));
+        mvc.perform(get("/api/v1/settings/business").with(owner(f)))
+                .andExpect(jsonPath("$.data.businessName").value("Verma Kirana Store"));
         mvc.perform(get("/api/v1/settings/tax").with(owner(other)))
                 .andExpect(jsonPath("$.data.defaultTaxRate").value(18));
 
-        mvc.perform(put("/api/v1/settings/payment").with(owner(f)).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"enabledModes\":[\"CASH\"],\"defaultMode\":\"UPI\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].field").value("defaultMode"));
+        // Payment and notification settings belong to other services; this one does not serve them.
+        mvc.perform(get("/api/v1/settings/payment").with(owner(f))).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/settings/unknown").with(owner(f))).andExpect(status().isNotFound());
         mvc.perform(put("/api/v1/settings/tax").with(user(f.tenantId, UUID.randomUUID().toString(), List.of("CASHIER"), List.of()))
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
@@ -234,14 +247,14 @@ class TenantServiceIntegrationTest {
                 .andExpect(jsonPath("$.data.readyToComplete").value(false))
                 .andExpect(jsonPath("$.data.steps.length()").value(4));
 
-        mvc.perform(put("/api/v1/settings/businessProfile").with(owner(f)).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/v1/tenants/me").with(owner(f)).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"businessName":"Verma Kirana Store","phone":"+919876543210","email":"asha@example.com",
                                  "address":"1 Station Rd","city":"Bengaluru","state":"Karnataka","pincode":"560001"}"""))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.stateCode").value("29"));
-        mvc.perform(patch("/api/v1/shops/" + primaryShopId(f)).with(owner(f)).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"address\":\"1 Station Rd\",\"city\":\"Bengaluru\",\"state\":\"Karnataka\",\"pincode\":\"560001\"}"))
+        mvc.perform(put("/api/v1/shops/" + primaryShopId(f)).with(owner(f)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Main\",\"address\":\"1 Station Rd\",\"city\":\"Bengaluru\",\"state\":\"Karnataka\",\"pincode\":\"560001\"}"))
                 .andExpect(status().isOk());
         mvc.perform(put("/api/v1/settings/tax").with(owner(f)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"gstRegistered\":true,\"pricesIncludeTax\":true,\"defaultTaxRate\":18,\"defaultSupply\":\"INTRA_STATE\",\"enableCess\":false}"));
@@ -265,6 +278,52 @@ class TenantServiceIntegrationTest {
                 .andExpect(jsonPath("$.data.total").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)));
         TestSupport.Fixture f = registered();
         mvc.perform(get("/api/v1/tenants").with(owner(f))).andExpect(status().isForbidden());
+        var admin = user(null, "root", List.of("SUPER_ADMIN"), List.of());
+        mvc.perform(get("/api/v1/tenants/" + f.tenantId).with(admin)).andExpect(status().isOk());
+        mvc.perform(patch("/api/v1/tenants/" + f.tenantId + "/status").with(owner(f)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"SUSPENDED\"}")).andExpect(status().isForbidden());
+        mvc.perform(patch("/api/v1/tenants/" + f.tenantId + "/status").with(admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"SUSPENDED\",\"reason\":\"Unpaid\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("SUSPENDED"));
+        assertThat(jdbc.queryForList("select event_type from outbox_events where tenant_id = ?", String.class, f.tenantId))
+                .contains("tenant.status-changed");
+    }
+
+    @Test
+    void internalEndpointsServeOnlyServiceTokensAndScopeByTheTenantHeader() throws Exception {
+        TestSupport.Fixture f = registered();
+        String shop = primaryShopId(f);
+        mvc.perform(get("/internal/v1/shops/" + shop).with(owner(f)).header("X-Tenant-Id", f.tenantId))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/internal/v1/shops/" + shop).with(TestSupport.service("internal.read")).header("X-Tenant-Id", f.tenantId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tenantId").value(f.tenantId))
+                .andExpect(jsonPath("$.data.stateCode").value("27"));
+        mvc.perform(get("/internal/v1/shops/" + shop).with(TestSupport.service("internal.read"))
+                        .header("X-Tenant-Id", UUID.randomUUID().toString()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/internal/v1/tenants/" + f.tenantId + "/status").with(TestSupport.service("internal.read")))
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.onboardingStatus").value("IN_PROGRESS"));
+        mvc.perform(get("/api/v1/shops").with(TestSupport.service("internal.read")).header("X-Tenant-Id", f.tenantId))
+                .andExpect(status().isForbidden());
+
+        String tenantId = UUID.randomUUID().toString();
+        String shopId = UUID.randomUUID().toString();
+        String body = """
+                {"tenantId":"%s","ownerUserId":"%s","ownerName":"Owner","businessName":"Direct Mart","primaryShopId":"%s"}"""
+                .formatted(tenantId, UUID.randomUUID(), shopId);
+        mvc.perform(post("/internal/v1/tenants").with(TestSupport.service("internal.read")).header("X-Tenant-Id", tenantId)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        mvc.perform(post("/internal/v1/tenants").with(TestSupport.service("internal.write")).header("X-Tenant-Id", tenantId)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated());
+        mvc.perform(post("/internal/v1/tenants").with(TestSupport.service("internal.write")).header("X-Tenant-Id", tenantId)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+        mvc.perform(post("/internal/v1/tenants").with(TestSupport.service("internal.write"))
+                        .header("X-Tenant-Id", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select id from shops where tenant_id = ?", String.class, tenantId)).isEqualTo(shopId);
     }
 
     @Test

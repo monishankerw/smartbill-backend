@@ -42,13 +42,20 @@ public final class StaffPolicy {
         return Set.of();
     }
 
-    /** Checks roles and shops a caller wants to grant. */
-    public static void checkGrant(TenantPrincipal caller, Set<SmartBillRole> roles, Set<String> shops) {
+    /**
+     * Checks roles and shops a caller wants to grant. Custom roles: owners may grant any; managers
+     * only those whose permissions they hold themselves.
+     */
+    public static void checkGrant(TenantPrincipal caller, Set<SmartBillRole> roles, Set<String> customPermissions,
+                                  Set<String> shops) {
         Set<SmartBillRole> assignable = assignableRoles(caller);
         for (SmartBillRole role : roles) {
             if (!assignable.contains(role)) {
                 throw new ForbiddenException("You cannot assign the role " + role);
             }
+        }
+        if (!isOwnerLevel(caller) && !caller.permissions().containsAll(customPermissions)) {
+            throw new ForbiddenException("You cannot assign a role with permissions you do not have");
         }
         if (!isOwnerLevel(caller) && !caller.shopIds().containsAll(shops)) {
             throw new ForbiddenException("You can only assign shops you belong to");
@@ -56,7 +63,7 @@ public final class StaffPolicy {
     }
 
     /** Checks that the caller may change the access (roles, shops, status) of {@code target}. */
-    public static void checkManage(TenantPrincipal caller, StaffMember target) {
+    public static void checkManage(TenantPrincipal caller, StaffMember target, Set<String> targetCustomPermissions) {
         if (target.getId().toString().equals(caller.userId())) {
             throw new ForbiddenException("You cannot change your own roles, shops or status");
         }
@@ -67,6 +74,7 @@ public final class StaffPolicy {
             return;
         }
         if (!assignableRoles(caller).containsAll(target.getRoles())
+                || !caller.permissions().containsAll(targetCustomPermissions)
                 || !caller.shopIds().containsAll(target.getShopIds())) {
             throw new ForbiddenException("This staff member is outside your shops or authority");
         }

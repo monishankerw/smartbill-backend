@@ -12,20 +12,20 @@ import java.util.List;
  *
  * @param success       true for 2xx responses
  * @param message       short human-readable summary
- * @param data          payload; null on errors
+ * @param data          payload; always present, {@code null} on errors
  * @param errorCode     {@link ErrorCode#name()} on errors; null on success
  * @param errors        per-field validation errors, if any
- * @param correlationId request correlation ID, echoed for support tickets
+ * @param requestId request correlation ID, echoed for support tickets
  * @param timestamp     UTC instant the response was produced
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ApiResponse<T>(
         boolean success,
         String message,
-        T data,
+        @JsonInclude(JsonInclude.Include.ALWAYS) T data,
         String errorCode,
         List<FieldErrorDetail> errors,
-        String correlationId,
+        String requestId,
         Instant timestamp) {
 
     public static <T> ApiResponse<T> success(T data) {
@@ -41,9 +41,9 @@ public record ApiResponse<T>(
     }
 
     public static <T> ApiResponse<T> error(ErrorCode code, String message, List<FieldErrorDetail> errors,
-                                           String correlationId) {
+                                           String requestId) {
         String text = message == null || message.isBlank() ? code.defaultMessage() : message;
         List<FieldErrorDetail> details = errors == null || errors.isEmpty() ? null : List.copyOf(errors);
-        return new ApiResponse<>(false, text, null, code.name(), details, correlationId, Instant.now());
+        return new ApiResponse<>(false, text, null, code.name(), details, requestId, Instant.now());
     }
 }

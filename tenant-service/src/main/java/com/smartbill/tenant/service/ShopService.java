@@ -85,22 +85,43 @@ public class ShopService {
         return ShopDtos.ShopResponse.from(shop);
     }
 
+    /** {@code PUT /shops/{id}}: replaces the editable fields; the shop code never changes. */
     @Transactional
-    public ShopDtos.ShopResponse update(UUID id, ShopDtos.ShopPatchRequest request) {
+    public ShopDtos.ShopResponse update(UUID id, ShopDtos.ShopRequest request) {
         Shop shop = visibleShop(id);
-        shop.update(
-                request.name() != null ? request.name().trim() : shop.getName(),
-                merge(request.gstin(), shop.getGstin()),
-                merge(request.phone(), shop.getPhone()),
-                merge(request.email(), shop.getEmail()),
-                merge(request.address(), shop.getAddress()),
-                merge(request.city(), shop.getCity()),
-                merge(request.state(), shop.getState()),
-                merge(request.pincode(), shop.getPincode()),
-                merge(request.managerName(), shop.getManagerName()));
-        requireKnownState(shop, shop.getState());
+        if (request.code() != null && !request.code().isBlank() && !request.code().equals(shop.getCode())) {
+            throw new ValidationException("code", "The shop code cannot be changed");
+        }
+        shop.update(request.name().trim(), blankToNull(request.gstin()), blankToNull(request.phone()),
+                blankToNull(request.email()), blankToNull(request.address()), blankToNull(request.city()),
+                blankToNull(request.state()), blankToNull(request.pincode()), blankToNull(request.managerName()));
+        requireKnownState(shop, request.state());
         events.shop(shop, TenantEvents.SHOP_UPDATED);
         return ShopDtos.ShopResponse.from(shop);
+    }
+
+    /** {@code PATCH /shops/{id}/status}: ACTIVE or INACTIVE (soft delete; history is kept). */
+    @Transactional
+    public ShopDtos.ShopResponse changeStatus(UUID id, String status) {
+        return "ACTIVE".equals(status) ? reactivate(id) : deactivate(id);
+    }
+
+    @Transactional(readOnly = true)
+    public ShopDtos.ShopProfile profile(UUID id, com.smartbill.tenant.domain.Tenant tenant) {
+        Shop shop = visibleShop(id);
+        return new ShopDtos.ShopProfile(shop.getId().toString(), shop.getTenantId(), shop.getName(), shop.getCode(),
+                tenant.getBusinessName(), tenant.getLegalName(),
+                shop.getGstin() != null ? shop.getGstin() : tenant.getGstin(), tenant.getPan(),
+                shop.getPhone() != null ? shop.getPhone() : tenant.getPhone(),
+                shop.getEmail() != null ? shop.getEmail() : tenant.getEmail(),
+                shop.getAddress(), shop.getCity(), shop.getState(), shop.getStateCode(), shop.getPincode(),
+                tenant.getLogoDataUrl(), shop.isPrimary(), shop.isActive());
+    }
+
+    /** Internal lookup for other services; the tenant comes from X-Tenant-Id (scoped by Hibernate). */
+    @Transactional(readOnly = true)
+    public ShopDtos.ShopResponse internalGet(UUID id) {
+        return ShopDtos.ShopResponse.from(shops.findById(id).orElseThrow(() -> new ResourceNotFoundException("Shop", id)));
     }
 
     @Transactional
@@ -123,8 +144,7 @@ public class ShopService {
     }
 
     /** Soft delete: the shop keeps its history (invoices, stock) but can no longer be used. */
-    @Transactional
-    public ShopDtos.ShopResponse deactivate(UUID id) {
+    private ShopDtos.ShopResponse deactivate(UUID id) {
         Shop shop = visibleShop(id);
         if (shop.isPrimary()) {
             throw new BusinessException("Make another shop primary before deactivating this one");
@@ -136,8 +156,7 @@ public class ShopService {
         return ShopDtos.ShopResponse.from(shop);
     }
 
-    @Transactional
-    public ShopDtos.ShopResponse reactivate(UUID id) {
+    private ShopDtos.ShopResponse reactivate(UUID id) {
         Shop shop = visibleShop(id);
         if (!shop.isActive()) {
             shop.setActive(true);
@@ -173,13 +192,6 @@ public class ShopService {
         if (stateName != null && !stateName.isBlank() && shop.getStateCode() == null) {
             throw new ValidationException("state", "Unknown Indian state or union territory");
         }
-    }
-
-    private static String merge(String requested, String current) {
-        if (requested == null) {
-            return current;
-        }
-        return requested.isBlank() ? null : requested.trim();
     }
 
     private static String blankToNull(String value) {

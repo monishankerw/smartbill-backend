@@ -11,7 +11,7 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 /**
- * First filter in the chain. Accepts a safe incoming X-Correlation-Id or generates one, forwards it
+ * First filter in the chain. Accepts a safe incoming X-Request-Id or generates one, forwards it
  * to the downstream service, echoes it on the response (including 401/404/5xx errors produced by the
  * gateway itself) and stores it as an exchange attribute for logging and error bodies.
  */
@@ -21,15 +21,15 @@ public class CorrelationIdWebFilter implements WebFilter {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
-        String correlationId = CorrelationIdUtils.resolve(
+        String requestId = CorrelationIdUtils.resolve(
                 exchange.getRequest().getHeaders().getFirst(CorrelationIdUtils.HEADER));
         ServerHttpRequest request = exchange.getRequest().mutate()
-                .headers(headers -> headers.set(CorrelationIdUtils.HEADER, correlationId))
+                .headers(headers -> headers.set(CorrelationIdUtils.HEADER, requestId))
                 .build();
         ServerWebExchange mutated = exchange.mutate().request(request).build();
-        mutated.getAttributes().put(CorrelationIdUtils.REQUEST_ATTRIBUTE, correlationId);
-        mutated.getResponse().getHeaders().set(CorrelationIdUtils.HEADER, correlationId);
+        mutated.getAttributes().put(CorrelationIdUtils.REQUEST_ATTRIBUTE, requestId);
+        mutated.getResponse().getHeaders().set(CorrelationIdUtils.HEADER, requestId);
         return chain.filter(mutated)
-                .contextWrite(context -> context.put(CorrelationIdUtils.MDC_KEY, correlationId));
+                .contextWrite(context -> context.put(CorrelationIdUtils.MDC_KEY, requestId));
     }
 }

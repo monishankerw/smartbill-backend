@@ -16,6 +16,6 @@ public record EventEnvelope<T>(
         String aggregateType,
         String aggregateId,
         Instant occurredAt,
-        String correlationId,
+        String requestId,
         T payload) {
 }

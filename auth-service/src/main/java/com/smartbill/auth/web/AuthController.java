@@ -5,7 +5,9 @@ import com.smartbill.auth.ratelimit.RateLimitRule;
 import com.smartbill.auth.service.AuthService;
 import com.smartbill.auth.service.ClientInfo;
 import com.smartbill.auth.service.PasswordResetService;
+import com.smartbill.auth.service.SessionService;
 import com.smartbill.auth.service.StaffAccountService;
+import com.smartbill.auth.service.VerificationService;
 import com.smartbill.auth.service.TokenService;
 import com.smartbill.auth.web.dto.AuthDtos;
 import com.smartbill.auth.web.dto.AuthSessionResponse;
@@ -40,10 +42,15 @@ public class AuthController {
     private final PasswordResetService passwordResetService;
     private final AuthRateLimiter rateLimiter;
     private final StaffAccountService staffAccounts;
+    private final VerificationService verification;
+    private final SessionService sessions;
 
     public AuthController(AuthService authService, TokenService tokenService, PasswordResetService passwordResetService,
-                          AuthRateLimiter rateLimiter, StaffAccountService staffAccounts) {
+                          AuthRateLimiter rateLimiter, StaffAccountService staffAccounts,
+                          VerificationService verification, SessionService sessions) {
         this.staffAccounts = staffAccounts;
+        this.verification = verification;
+        this.sessions = sessions;
         this.authService = authService;
         this.tokenService = tokenService;
         this.passwordResetService = passwordResetService;
@@ -119,6 +126,44 @@ public class AuthController {
                                             @Valid @RequestBody AuthDtos.ChangePasswordRequest request) {
         authService.changePassword(UUID.fromString(jwt.getSubject()), request);
         return ApiResponse.success(null, "Password changed. Other sessions were signed out.");
+    }
+
+    /** Sends a verification OTP for the caller's own e-mail ({@code EMAIL_VERIFICATION}) or mobile. */
+    @PostMapping("/send-otp")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> sendOtp(@AuthenticationPrincipal Jwt jwt,
+                                                                            @Valid @RequestBody AuthDtos.SendOtpRequest request) {
+        java.time.Instant expiresAt = verification.sendOtp(UUID.fromString(jwt.getSubject()), request.purpose());
+        return ResponseEntity.accepted().body(ApiResponse.success(
+                java.util.Map.of("purpose", request.purpose().name(), "expiresAt", expiresAt.toEpochMilli()), "OTP sent"));
+    }
+
+    @PostMapping("/verify-email")
+    public ApiResponse<UserProfileResponse> verifyEmail(@AuthenticationPrincipal Jwt jwt,
+                                                        @Valid @RequestBody AuthDtos.VerifyCodeRequest request) {
+        UUID userId = UUID.fromString(jwt.getSubject());
+        verification.verify(userId, com.smartbill.auth.domain.OtpPurpose.EMAIL_VERIFICATION, request.otp());
+        return ApiResponse.success(authService.profile(userId), "E-mail verified");
+    }
+
+    @PostMapping("/verify-mobile")
+    public ApiResponse<UserProfileResponse> verifyMobile(@AuthenticationPrincipal Jwt jwt,
+                                                         @Valid @RequestBody AuthDtos.VerifyCodeRequest request) {
+        UUID userId = UUID.fromString(jwt.getSubject());
+        verification.verify(userId, com.smartbill.auth.domain.OtpPurpose.MOBILE_VERIFICATION, request.otp());
+        return ApiResponse.success(authService.profile(userId), "Mobile number verified");
+    }
+
+    @GetMapping("/sessions")
+    public ApiResponse<java.util.List<SessionService.SessionView>> sessions(@AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success(sessions.list(UUID.fromString(jwt.getSubject()),
+                jwt.getClaimAsString(TokenService.SESSION_ID_CLAIM)));
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/sessions/{id}")
+    public ApiResponse<Void> revokeSession(@AuthenticationPrincipal Jwt jwt,
+                                           @org.springframework.web.bind.annotation.PathVariable UUID id) {
+        sessions.revoke(UUID.fromString(jwt.getSubject()), id);
+        return ApiResponse.success(null, "Session revoked");
     }
 
     @GetMapping("/me")

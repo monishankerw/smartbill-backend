@@ -1,6 +1,7 @@
 package com.smartbill.auth.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartbill.common.security.InternalApi;
 import com.smartbill.common.security.JsonSecurityErrorHandlers;
 import com.smartbill.common.security.SmartBillJwtAuthenticationConverter;
 import org.springframework.context.annotation.Bean;
@@ -68,11 +69,14 @@ public class SecurityConfig {
                 .formLogin(form -> form.disable())
                 .logout(logout -> logout.disable())
                 .requestCache(cache -> cache.disable())
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, PUBLIC_API).permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
-                        .requestMatchers("/error").permitAll()
-                        .anyRequest().authenticated())
+                .authorizeHttpRequests(auth -> {
+                    auth.requestMatchers(HttpMethod.POST, PUBLIC_API).permitAll()
+                            .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                            .requestMatchers("/error").permitAll()
+                            .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
+                    InternalApi.authorize(auth);
+                    auth.anyRequest().authenticated();
+                })
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(new SmartBillJwtAuthenticationConverter()))
                         .authenticationEntryPoint(JsonSecurityErrorHandlers.authenticationEntryPoint(objectMapper))

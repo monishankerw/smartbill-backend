@@ -47,9 +47,9 @@ public class OutboxEventPublisher {
         Objects.requireNonNull(payload, "payload");
         UUID eventId = IdGenerator.newId();
         var now = DateTimeUtils.nowUtc();
-        String correlationId = CorrelationIdUtils.currentOrNull();
+        String requestId = CorrelationIdUtils.currentOrNull();
         EventEnvelope<T> envelope = new EventEnvelope<>(eventId, eventType, version, tenantId, aggregateType,
-                aggregateId, now, correlationId, payload);
+                aggregateId, now, requestId, payload);
         String json;
         try {
             json = objectMapper.writeValueAsString(envelope);
@@ -57,7 +57,7 @@ public class OutboxEventPublisher {
             throw new IllegalArgumentException("Event payload is not serialisable: " + eventType, e);
         }
         entityManager.persist(new OutboxEvent(eventId, aggregateType, aggregateId, eventType, topic, aggregateId,
-                tenantId, correlationId, json, now));
+                tenantId, requestId, json, now));
         return envelope;
     }
 }

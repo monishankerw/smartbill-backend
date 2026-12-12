@@ -43,13 +43,13 @@ public class GatewayErrorWebExceptionHandler implements ErrorWebExceptionHandler
         String message = code == ErrorCode.ROUTE_NOT_FOUND
                 ? "No route for " + exchange.getRequest().getMethod() + " " + exchange.getRequest().getPath().value()
                 : code.defaultMessage();
-        String correlationId = exchange.getAttribute(CorrelationIdUtils.REQUEST_ATTRIBUTE);
+        String requestId = exchange.getAttribute(CorrelationIdUtils.REQUEST_ATTRIBUTE);
         if (code.status().is5xxServerError()) {
-            log.warn("Gateway error {} on {} {} [correlationId={}]: {}", code, exchange.getRequest().getMethod(),
-                    exchange.getRequest().getPath().value(), correlationId, ex.toString());
+            log.warn("Gateway error {} on {} {} [requestId={}]: {}", code, exchange.getRequest().getMethod(),
+                    exchange.getRequest().getPath().value(), requestId, ex.toString());
         } else {
-            log.debug("Gateway rejected {} {} with {} [correlationId={}]", exchange.getRequest().getMethod(),
-                    exchange.getRequest().getPath().value(), code, correlationId);
+            log.debug("Gateway rejected {} {} with {} [requestId={}]", exchange.getRequest().getMethod(),
+                    exchange.getRequest().getPath().value(), code, requestId);
         }
         return writer.write(exchange, code, message);
     }

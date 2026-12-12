@@ -23,7 +23,7 @@ class ResponseDtoTest {
         MDC.put(CorrelationIdUtils.MDC_KEY, "corr-12345678");
         try {
             String json = mapper.writeValueAsString(ApiResponse.success(List.of("a")));
-            assertThat(json).contains("\"success\":true", "\"data\":[\"a\"]", "\"correlationId\":\"corr-12345678\"")
+            assertThat(json).contains("\"success\":true", "\"data\":[\"a\"]", "\"requestId\":\"corr-12345678\"")
                     .doesNotContain("errorCode", "errors");
         } finally {
             MDC.clear();

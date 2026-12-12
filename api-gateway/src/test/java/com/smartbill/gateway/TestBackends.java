@@ -65,7 +65,7 @@ final class TestBackends {
         echo.put("service", serviceName);
         echo.put("method", request.method().name());
         echo.put("path", request.fullPath());
-        echo.put("correlationId", request.requestHeaders().get("X-Correlation-Id"));
+        echo.put("requestId", request.requestHeaders().get("X-Request-Id"));
         echo.put("tenantHeader", request.requestHeaders().get("X-Tenant-Id"));
         echo.put("userHeader", request.requestHeaders().get("X-User-Id"));
         echo.put("shopHeader", request.requestHeaders().get("X-Shop-Id"));

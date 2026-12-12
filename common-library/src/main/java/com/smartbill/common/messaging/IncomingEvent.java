@@ -15,19 +15,19 @@ public final class IncomingEvent {
     private final String tenantId;
     private final String aggregateId;
     private final Instant occurredAt;
-    private final String correlationId;
+    private final String requestId;
     private final JsonNode payload;
     private final ObjectMapper objectMapper;
 
     IncomingEvent(UUID eventId, String eventType, int version, String tenantId, String aggregateId, Instant occurredAt,
-                  String correlationId, JsonNode payload, ObjectMapper objectMapper) {
+                  String requestId, JsonNode payload, ObjectMapper objectMapper) {
         this.eventId = eventId;
         this.eventType = eventType;
         this.version = version;
         this.tenantId = tenantId;
         this.aggregateId = aggregateId;
         this.occurredAt = occurredAt;
-        this.correlationId = correlationId;
+        this.requestId = requestId;
         this.payload = payload;
         this.objectMapper = objectMapper;
     }
@@ -65,7 +65,7 @@ public final class IncomingEvent {
         return occurredAt;
     }
 
-    public String correlationId() {
-        return correlationId;
+    public String requestId() {
+        return requestId;
     }
 }

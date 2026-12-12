@@ -32,7 +32,7 @@ public class SecurityExceptionAdvice {
 
     private ResponseEntity<ApiResponse<Void>> build(ErrorCode code, HttpServletRequest request) {
         Object attribute = request.getAttribute(CorrelationIdUtils.REQUEST_ATTRIBUTE);
-        String correlationId = attribute != null ? attribute.toString() : CorrelationIdUtils.currentOrNull();
-        return ResponseEntity.status(code.status()).body(ApiResponse.error(code, null, null, correlationId));
+        String requestId = attribute != null ? attribute.toString() : CorrelationIdUtils.currentOrNull();
+        return ResponseEntity.status(code.status()).body(ApiResponse.error(code, null, null, requestId));
     }
 }

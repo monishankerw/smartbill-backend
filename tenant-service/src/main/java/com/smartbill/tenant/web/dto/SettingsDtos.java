@@ -6,18 +6,17 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
-import java.util.List;
 
-/** The settings sections of the web client's {@code AppSettings}, with server-side validation. */
+/**
+ * Settings sections owned by the tenant service ({@code /api/v1/settings/business|invoice|tax}).
+ * Payment and notification settings belong to the payment and notification services.
+ */
 public final class SettingsDtos {
-
-    public static final String PAYMENT_MODE = "CASH|UPI|CARD|BANK|CHEQUE|CREDIT";
 
     private SettingsDtos() {
     }
@@ -60,22 +59,4 @@ public final class SettingsDtos {
             boolean enableCess) {
     }
 
-    public record PaymentSettings(
-            @NotEmpty List<@Pattern(regexp = PAYMENT_MODE) String> enabledModes,
-            @NotBlank @Pattern(regexp = PAYMENT_MODE) String defaultMode,
-            @Pattern(regexp = "^$|^[A-Za-z0-9.\\-_]{2,256}@[A-Za-z]{2,64}$", message = "must be a valid UPI ID") String upiId,
-            @Size(max = 100) String bankName,
-            @Size(max = 100) String accountName,
-            @Pattern(regexp = "^$|^\\d{9,18}$", message = "must be 9 to 18 digits") String accountNumber,
-            @Pattern(regexp = "^$|^[A-Z]{4}0[A-Z0-9]{6}$", message = "must be a valid IFSC") String ifsc) {
-    }
-
-    public record NotificationSettings(
-            boolean lowStockAlerts,
-            boolean dailySummaryEmail,
-            boolean paymentReminders,
-            @Min(0) @Max(30) int reminderDaysBeforeDue,
-            boolean smsOnInvoice,
-            boolean whatsappOnInvoice) {
-    }
 }

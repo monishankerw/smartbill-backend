@@ -77,6 +77,10 @@ public class AuthService {
         UserAccount user = new UserAccount(tenantId, email, phone, request.name().trim(),
                 passwordEncoder.encode(request.password()), Set.of(SmartBillRole.SHOP_OWNER), now);
         UUID userId = user.ensureId();
+        // The primary shop's ID is chosen here so the owner's first token already grants it; the
+        // tenant service creates the shop with this ID from the event below.
+        String primaryShopId = IdGenerator.newId().toString();
+        user.grantShop(primaryShopId);
         try {
             users.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
@@ -85,7 +89,7 @@ public class AuthService {
         outbox.publish(properties.getTopics().getUserRegistered(), AuthEvents.AGGREGATE_USER, userId.toString(),
                 AuthEvents.USER_REGISTERED, 1, tenantId,
                 new AuthEvents.UserRegistered(userId.toString(), tenantId, user.getFullName(), email, phone,
-                        request.businessName().trim(), gstin, now));
+                        request.businessName().trim(), gstin, primaryShopId, now));
         log.info("Registered user {} for new tenant {}", userId, tenantId);
         return tokenService.startSession(user, true, client);
     }

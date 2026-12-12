@@ -45,10 +45,15 @@ final class TestSupport {
         }
     }
 
-    static String userRegistered(String tenantId, String ownerId) {
+    static String userRegistered(String tenantId, String ownerId, String primaryShopId) {
         return envelope(UserEvents.AUTH_USER_REGISTERED, tenantId, ownerId, new UserEvents.UserRegistered(ownerId,
                 tenantId, "Asha Verma", "owner-" + ownerId.substring(0, 8) + "@example.com", "+919876543210",
-                "Verma Stores", null, Instant.now()));
+                "Verma Stores", null, primaryShopId, Instant.now()));
+    }
+
+    static RequestPostProcessor service(String scope) {
+        return jwt().jwt(j -> j.subject("smartbill-internal").claim("token_use", "service").claim("scope", scope))
+                .authorities(token -> new SmartBillJwtAuthenticationConverter().convert(token).getAuthorities());
     }
 
     static String shop(String eventType, String tenantId, String shopId, String code, boolean primary, boolean active) {

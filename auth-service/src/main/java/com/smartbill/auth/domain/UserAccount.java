@@ -75,6 +75,15 @@ public class UserAccount extends BaseEntity {
     @Column(name = "role", length = 32, nullable = false)
     private Set<SmartBillRole> roles = new LinkedHashSet<>();
 
+    @Column(name = "mobile_verified", nullable = false)
+    private boolean mobileVerified;
+
+    /** Extra permissions granted through the tenant's custom roles (user service), on top of role defaults. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "auth_user_permissions", joinColumns = @JoinColumn(name = "user_id"))
+    @Column(name = "permission", length = 64, nullable = false)
+    private Set<String> extraPermissions = new LinkedHashSet<>();
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "auth_user_shops", joinColumns = @JoinColumn(name = "user_id"))
     @Column(name = "shop_id", length = 64, nullable = false)
@@ -126,6 +135,27 @@ public class UserAccount extends BaseEntity {
         roles.addAll(newRoles);
         shopIds.clear();
         shopIds.addAll(newShopIds);
+    }
+
+    public void replaceExtraPermissions(Set<String> permissions) {
+        extraPermissions.clear();
+        extraPermissions.addAll(permissions);
+    }
+
+    public Set<String> getExtraPermissions() {
+        return Set.copyOf(extraPermissions);
+    }
+
+    public void markEmailVerified() {
+        emailVerified = true;
+    }
+
+    public void markMobileVerified() {
+        mobileVerified = true;
+    }
+
+    public boolean isMobileVerified() {
+        return mobileVerified;
     }
 
     /** Enables or disables sign-in; re-enabling an account whose invite is pending keeps it INVITED. */

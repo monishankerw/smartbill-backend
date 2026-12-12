@@ -39,4 +39,16 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     int deleteExpiredBefore(@Param("cutoff") Instant cutoff);
 
     long countByUserIdAndRevokedAtIsNull(UUID userId);
+
+    /** The live token of each active session (one unrevoked, unexpired token per family). */
+    @Query("""
+            select t from RefreshToken t
+            where t.userId = :userId and t.revokedAt is null and t.expiresAt > :now
+            order by t.createdAt desc""")
+    java.util.List<RefreshToken> findActiveByUserId(@Param("userId") UUID userId, @Param("now") Instant now);
+
+    @Query("select min(t.createdAt) from RefreshToken t where t.familyId = :familyId")
+    Instant sessionStartedAt(@Param("familyId") UUID familyId);
+
+    boolean existsByFamilyIdAndUserId(UUID familyId, UUID userId);
 }

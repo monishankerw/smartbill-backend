@@ -57,7 +57,7 @@ class MessagingIntegrationTest {
         return """
                 {"eventId":"%s","eventType":"test.thing-happened","version":1,"tenantId":%s,
                  "aggregateType":"thing","aggregateId":"t-1","occurredAt":"2026-12-12T10:00:00Z",
-                 "correlationId":"corr-12345678","payload":{"name":"widget","quantity":2}}"""
+                 "requestId":"corr-12345678","payload":{"name":"widget","quantity":2}}"""
                 .formatted(eventId, tenantId == null ? "null" : '"' + tenantId + '"');
     }
 

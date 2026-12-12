@@ -45,7 +45,7 @@ public class OutboxEvent {
     private String tenantId;
 
     @Column(name = "correlation_id", length = 64, updatable = false)
-    private String correlationId;
+    private String requestId;
 
     // No @Lob: MEDIUMTEXT is read as a (long) VARCHAR by both MySQL Connector/J and H2.
     @Column(name = "payload", columnDefinition = "mediumtext", nullable = false, updatable = false)
@@ -75,7 +75,7 @@ public class OutboxEvent {
     }
 
     OutboxEvent(UUID id, String aggregateType, String aggregateId, String eventType, String topic, String messageKey,
-                String tenantId, String correlationId, String payload, Instant now) {
+                String tenantId, String requestId, String payload, Instant now) {
         this.id = id;
         this.aggregateType = aggregateType;
         this.aggregateId = aggregateId;
@@ -83,7 +83,7 @@ public class OutboxEvent {
         this.topic = topic;
         this.messageKey = messageKey;
         this.tenantId = tenantId;
-        this.correlationId = correlationId;
+        this.requestId = requestId;
         this.payload = payload;
         this.status = OutboxStatus.PENDING;
         this.attempts = 0;
@@ -135,7 +135,7 @@ public class OutboxEvent {
     }
 
     public String getCorrelationId() {
-        return correlationId;
+        return requestId;
     }
 
     public String getPayload() {

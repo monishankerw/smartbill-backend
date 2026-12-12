@@ -301,6 +301,8 @@ public class AuthProperties {
         private String passwordChanged = "smartbill.auth.password-changed";
         /** Invitation links for the notification service. */
         private String invitations = "smartbill.auth.invitations";
+        /** Verification OTPs for the notification service. */
+        private String otp = "smartbill.auth.otp";
         /** Invitation outcomes for the user service. */
         private String credentials = "smartbill.auth.credentials";
         /** Consumed: staff invitations and access changes from the user service. */
@@ -340,6 +342,14 @@ public class AuthProperties {
 
         public void setInvitations(String invitations) {
             this.invitations = invitations;
+        }
+
+        public String getOtp() {
+            return otp;
+        }
+
+        public void setOtp(String otp) {
+            this.otp = otp;
         }
 
         public String getCredentials() {

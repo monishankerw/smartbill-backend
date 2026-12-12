@@ -39,10 +39,10 @@ public final class JsonSecurityErrorHandlers {
             return;
         }
         Object attribute = request.getAttribute(CorrelationIdUtils.REQUEST_ATTRIBUTE);
-        String correlationId = attribute != null ? attribute.toString() : CorrelationIdUtils.currentOrNull();
+        String requestId = attribute != null ? attribute.toString() : CorrelationIdUtils.currentOrNull();
         response.setStatus(code.status().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        objectMapper.writeValue(response.getOutputStream(), ApiResponse.error(code, null, null, correlationId));
+        objectMapper.writeValue(response.getOutputStream(), ApiResponse.error(code, null, null, requestId));
     }
 }

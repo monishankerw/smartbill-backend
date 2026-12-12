@@ -4,25 +4,23 @@ Tenants (businesses), their business profile, shops and branches, tenant-wide se
 onboarding checklist. Runs on port **8082**. Each tenant's rows are isolated by Hibernate
 `@TenantId`, with the tenant taken from the verified JWT.
 
-## API (bearer token; every response is an `ApiResponse`)
+## API
 
-| Method | Path | Who | Purpose |
-|---|---|---|---|
-| GET | `/api/v1/tenants/me` | any user | The caller's business |
-| GET | `/api/v1/tenants/me/onboarding` | any user | Checklist: business address, primary shop address, tax and invoice settings |
-| POST | `/api/v1/tenants/me/onboarding/complete` | `SHOP_OWNER` | Completes onboarding; returns **422** listing any missing steps |
-| GET | `/api/v1/tenants?q&page&size` | `platform:admin` | All tenants (SUPER_ADMIN) |
-| GET | `/api/v1/shops?q&active&page&size` | any user | Owners see every shop; other staff see only the shops in their token |
-| GET | `/api/v1/shops/{id}` | any user | **403** `SHOP_ACCESS_DENIED` outside the caller's shops |
-| POST | `/api/v1/shops` | `SHOP_OWNER` | New branch. The code is generated (`BR01`…) unless given; the GST state code comes from the GSTIN or the state name |
-| PATCH | `/api/v1/shops/{id}` | `shop:manage` + shop access | Partial update |
-| POST | `/api/v1/shops/{id}/primary` | `SHOP_OWNER` | Make this the primary shop |
-| DELETE | `/api/v1/shops/{id}` | `SHOP_OWNER` | Deactivate. A soft delete; the primary shop cannot be deactivated |
-| POST | `/api/v1/shops/{id}/activate` | `SHOP_OWNER` | Reactivate |
-| GET | `/api/v1/settings`, `/api/v1/settings/{key}` | any user | `businessProfile`, `invoice`, `tax`, `payment`, `notifications`. Defaults apply until a section is saved |
-| PUT | `/api/v1/settings/{key}` | `settings:manage` | Validated. For example, the GSTIN, PAN, IFSC and UPI ID formats are checked, `defaultMode` must be one of the enabled modes, and the logo must be a PNG, JPEG or WebP data URL of at most about 256 KB |
+Endpoints, access rules and status are listed in [`API_CONTRACT.md`](../API_CONTRACT.md) (Tenant Service
+section and internal endpoints). In brief:
 
-Shop and settings field names match the Angular client (`Shop`, `AppSettings`).
+- **Businesses:** `/api/v1/tenants` (platform list), `/me`, `/{id}`, `PUT /me`, `PATCH /{id}/status`.
+- **Shops:** `/api/v1/shops` (owners see every shop; staff see only the shops in their token), `/{id}`,
+  `PUT /{id}`, `PATCH /{id}/status` (`ACTIVE`/`INACTIVE`; the primary shop cannot be deactivated),
+  `/{id}/profile` (identity printed on invoices).
+- **Settings:** `/api/v1/settings/business|invoice|tax`, validated. Payment and notification settings
+  belong to their own services.
+- **Internal:** `POST /internal/v1/tenants` (synchronous, idempotent onboarding),
+  `GET /internal/v1/tenants/{id}/status`, `GET /internal/v1/shops/{id}` (tenant from `X-Tenant-Id`).
+- **Extensions:** `POST /shops/{id}/primary`, and `/tenants/me/onboarding` (+ `/complete`).
+
+The primary shop is created with the ID the auth service already put in the owner's first token
+(`primaryShopId` in `auth.user-registered`), so a new owner can use their shop immediately.
 
 ## Events
 
@@ -34,7 +32,8 @@ Shop and settings field names match the Angular client (`Shop`, `AppSettings`).
 
 ## Tests
 
-- `TenantServiceIntegrationTest` (10 tests): H2 in MySQL mode with Flyway migrations and schema
+- `CatalogContractTest`: every catalog endpoint is mapped with that method.
+- `TenantServiceIntegrationTest` (11 tests, including internal endpoints and tenant status): H2 in MySQL mode with Flyway migrations and schema
   validation. It covers:
   - onboarding idempotency;
   - shop rules;

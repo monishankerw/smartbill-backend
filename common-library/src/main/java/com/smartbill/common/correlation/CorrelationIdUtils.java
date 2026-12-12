@@ -12,8 +12,8 @@ import java.util.regex.Pattern;
  */
 public final class CorrelationIdUtils {
 
-    public static final String HEADER = "X-Correlation-Id";
-    public static final String MDC_KEY = "correlationId";
+    public static final String HEADER = "X-Request-Id";
+    public static final String MDC_KEY = "requestId";
     public static final String REQUEST_ATTRIBUTE = CorrelationIdUtils.class.getName() + ".ID";
 
     private static final Pattern SAFE_ID = Pattern.compile("^[A-Za-z0-9._-]{8,64}$");

@@ -29,7 +29,7 @@ public class IncomingEventReader {
             }
             return new IncomingEvent(eventId, eventType, root.path("version").asInt(1), text(root, "tenantId"),
                     text(root, "aggregateId"), root.hasNonNull("occurredAt") ? Instant.parse(root.get("occurredAt").asText()) : null,
-                    text(root, "correlationId"), payload, objectMapper);
+                    text(root, "requestId"), payload, objectMapper);
         } catch (MalformedEventException e) {
             throw e;
         } catch (Exception e) {

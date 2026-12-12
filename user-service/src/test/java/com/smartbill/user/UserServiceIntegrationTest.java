@@ -23,6 +23,7 @@ import java.util.UUID;
 import static com.smartbill.user.TestSupport.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -52,7 +53,7 @@ class UserServiceIntegrationTest {
         ownerId = UUID.randomUUID().toString();
         shop1 = UUID.randomUUID().toString();
         shop2 = UUID.randomUUID().toString();
-        deliver(TestSupport.userRegistered(tenantId, ownerId));
+        deliver(TestSupport.userRegistered(tenantId, ownerId, shop1));
         deliver(TestSupport.shop(UserEvents.TENANT_SHOP_CREATED, tenantId, shop1, "MAIN", true, true));
         deliver(TestSupport.shop(UserEvents.TENANT_SHOP_CREATED, tenantId, shop2, "BR01", false, true));
     }
@@ -74,6 +75,18 @@ class UserServiceIntegrationTest {
                         throw new IllegalStateException(e);
                     }
                 }).toList();
+    }
+
+    private org.springframework.test.web.servlet.RequestBuilder setStatus(String userId, String status, RequestPostProcessor as) {
+        return patch("/api/v1/users/" + userId + "/status").with(as).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"" + status + "\"}");
+    }
+
+    private String createRole(String name, String permissionsJson) throws Exception {
+        String body = mvc.perform(post("/api/v1/roles").with(owner()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + name + "\",\"description\":\"Custom\",\"permissions\":" + permissionsJson + "}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.data.id");
     }
 
     private String invite(RequestPostProcessor as, String role, String shopId) throws Exception {
@@ -98,7 +111,7 @@ class UserServiceIntegrationTest {
         String otherShop = UUID.randomUUID().toString();
         String shopEvent = TestSupport.shop(UserEvents.TENANT_SHOP_CREATED, otherTenant, otherShop, "MAIN", true, true);
         deliver(shopEvent);
-        deliver(TestSupport.userRegistered(otherTenant, otherOwner));
+        deliver(TestSupport.userRegistered(otherTenant, otherOwner, otherShop));
         deliver(shopEvent);
         assertThat(jdbc.queryForList("select shop_id from staff_shops where staff_id = ?", String.class, otherOwner))
                 .containsExactly(otherShop);
@@ -154,24 +167,24 @@ class UserServiceIntegrationTest {
                 .andExpect(jsonPath("$.data.total").value(3))
                 .andExpect(jsonPath("$.data.items[*].id").value(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.hasItem(cashierInShop2))));
-        mvc.perform(delete("/api/v1/users/" + cashierInShop2).with(manager)).andExpect(status().isNotFound());
-        mvc.perform(patch("/api/v1/users/" + managerId).with(manager).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(setStatus(cashierInShop2, "DISABLED", manager)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/v1/users/" + managerId + "/shops").with(manager).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"shopIds\":[\"" + shop1 + "\",\"" + shop2 + "\"]}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(delete("/api/v1/users/" + ownerId).with(owner())).andExpect(status().isForbidden());
+        mvc.perform(setStatus(ownerId, "DISABLED", owner())).andExpect(status().isForbidden());
     }
 
     @Test
     void deactivationAndReactivationArePublishedForTheAuthService() throws Exception {
         String cashier = invite(owner(), "CASHIER", shop1);
-        mvc.perform(delete("/api/v1/users/" + cashier).with(owner()))
+        mvc.perform(setStatus(cashier, "DISABLED", owner()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("DISABLED"));
-        mvc.perform(post("/api/v1/users/" + cashier + "/activate").with(owner()))
+        mvc.perform(setStatus(cashier, "ACTIVE", owner()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("ACTIVE"));
         List<JsonNode> changes = outbox(cashier, UserEvents.ACCESS_CHANGED);
         assertThat(changes).extracting(n -> n.get("active").asBoolean()).containsExactly(false, true);
 
-        mvc.perform(patch("/api/v1/users/" + cashier).with(owner()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/v1/users/" + cashier).with(owner()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"roles\":[\"CASHIER\",\"INVENTORY_MANAGER\"],\"shopIds\":[\"" + shop2 + "\"]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.roles.length()").value(2))
@@ -217,14 +230,17 @@ class UserServiceIntegrationTest {
         String other = invite(owner(), "CASHIER", shop1);
         RequestPostProcessor asCashier = user(tenantId, cashier, List.of("CASHIER"), List.of(shop1));
 
-        mvc.perform(patch("/api/v1/users/" + cashier).with(asCashier).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/v1/users/me").with(asCashier).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Ravi K.\",\"phone\":\"9123456789\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value("Ravi K."));
-        mvc.perform(patch("/api/v1/users/" + cashier).with(asCashier).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/v1/users/" + cashier).with(asCashier).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"role\":\"MANAGER\"}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(patch("/api/v1/users/" + other).with(asCashier).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/v1/users/" + other).with(asCashier).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Hacked\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/v1/users/" + cashier + "/roles").with(asCashier).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roles\":[\"MANAGER\"]}"))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/users").with(asCashier)).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/users/me").with(asCashier)).andExpect(jsonPath("$.data.id").value(cashier));
@@ -235,11 +251,11 @@ class UserServiceIntegrationTest {
         String cashier = invite(owner(), "CASHIER", shop1);
         String tenantB = UUID.randomUUID().toString();
         String ownerB = UUID.randomUUID().toString();
-        deliver(TestSupport.userRegistered(tenantB, ownerB));
+        deliver(TestSupport.userRegistered(tenantB, ownerB, UUID.randomUUID().toString()));
         RequestPostProcessor ownerOfB = user(tenantB, ownerB, List.of("SHOP_OWNER"), List.of());
 
         mvc.perform(get("/api/v1/users/" + cashier).with(ownerOfB)).andExpect(status().isNotFound());
-        mvc.perform(delete("/api/v1/users/" + cashier).with(ownerOfB)).andExpect(status().isNotFound());
+        mvc.perform(setStatus(cashier, "DISABLED", ownerOfB)).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/users").with(ownerOfB))
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].id").value(ownerB));
@@ -251,8 +267,96 @@ class UserServiceIntegrationTest {
     @Test
     void roleCatalogueShowsWhatTheCallerMayAssign() throws Exception {
         mvc.perform(get("/api/v1/roles").with(owner()))
-                .andExpect(jsonPath("$.data[?(@.role == 'MANAGER')].assignableByYou").value(true))
-                .andExpect(jsonPath("$.data[?(@.role == 'SHOP_OWNER')].assignableByYou").value(false))
-                .andExpect(jsonPath("$.data[?(@.role == 'SUPER_ADMIN')]").isEmpty());
+                .andExpect(jsonPath("$.data[?(@.id == 'MANAGER')].assignableByYou").value(true))
+                .andExpect(jsonPath("$.data[?(@.id == 'MANAGER')].type").value("SYSTEM"))
+                .andExpect(jsonPath("$.data[?(@.id == 'SHOP_OWNER')].assignableByYou").value(false))
+                .andExpect(jsonPath("$.data[?(@.id == 'SUPER_ADMIN')]").isEmpty());
+        mvc.perform(get("/api/v1/permissions").with(owner()))
+                .andExpect(jsonPath("$.data[?(@.code == 'invoice:create')].group").value("invoice"))
+                .andExpect(jsonPath("$.data[?(@.code == 'platform:admin')]").isEmpty());
+    }
+
+    @Test
+    void customRolesGrantPermissionsAndChangesReachTheAuthService() throws Exception {
+        String auditorRole = createRole("Stock Auditor", "[\"inventory:read\",\"report:read\"]");
+        mvc.perform(post("/api/v1/roles").with(owner()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"stock auditor\",\"permissions\":[]}")).andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/roles").with(owner()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Root\",\"permissions\":[\"platform:admin\"]}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/roles").with(user(tenantId, UUID.randomUUID().toString(), List.of("MANAGER"), List.of(shop1)))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Sneaky\",\"permissions\":[]}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/v1/roles/CASHIER/permissions").with(owner()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"permissions\":[\"user:manage\"]}")).andExpect(status().isUnprocessableEntity());
+
+        String auditor = invite(owner(), auditorRole, shop1);
+        mvc.perform(get("/api/v1/users/" + auditor + "/roles").with(owner()))
+                .andExpect(jsonPath("$.data.systemRoles").isEmpty())
+                .andExpect(jsonPath("$.data.customRoles[0].name").value("Stock Auditor"))
+                .andExpect(jsonPath("$.data.permissions.length()").value(2));
+        assertThat(outbox(auditor, UserEvents.STAFF_INVITED).getFirst().get("customPermissions").toString())
+                .isEqualTo("[\"inventory:read\",\"report:read\"]");
+
+        mvc.perform(put("/api/v1/roles/" + auditorRole + "/permissions").with(owner()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"permissions\":[\"report:read\"]}")).andExpect(status().isOk());
+        assertThat(outbox(auditor, UserEvents.ACCESS_CHANGED).getLast().get("customPermissions").toString())
+                .isEqualTo("[\"report:read\"]");
+
+        mvc.perform(delete("/api/v1/roles/" + auditorRole).with(owner())).andExpect(status().isConflict());
+        mvc.perform(put("/api/v1/users/" + auditor + "/roles").with(owner()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"roles\":[\"ACCOUNTANT\"]}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.systemRoles[0]").value("ACCOUNTANT"))
+                .andExpect(jsonPath("$.data.customRoles").isEmpty());
+        mvc.perform(delete("/api/v1/roles/" + auditorRole).with(owner())).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/roles").with(owner()))
+                .andExpect(jsonPath("$.data[?(@.type == 'CUSTOM')]").isEmpty());
+    }
+
+    @Test
+    void shopsAreReadAndAssignedThroughTheirOwnEndpoints() throws Exception {
+        String cashier = invite(owner(), "CASHIER", shop1);
+        mvc.perform(get("/api/v1/users/" + cashier + "/shops").with(owner()))
+                .andExpect(jsonPath("$.data.shopIds[0]").value(shop1))
+                .andExpect(jsonPath("$.data.shops[0].code").value("MAIN"));
+        mvc.perform(put("/api/v1/users/" + cashier + "/shops").with(owner()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"shopIds\":[\"" + shop1 + "\",\"" + shop2 + "\"]}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.shopIds.length()").value(2));
+        mvc.perform(put("/api/v1/users/" + cashier + "/shops").with(owner()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"shopIds\":[]}"))
+                .andExpect(status().isBadRequest());
+        assertThat(outbox(cashier, UserEvents.ACCESS_CHANGED).getLast().get("shopIds")).hasSize(2);
+    }
+
+    @Test
+    void internalAccessValidationGivesFreshAnswersForTheHeaderTenantOnly() throws Exception {
+        String cashier = invite(owner(), "CASHIER", shop1);
+        deliver(TestSupport.envelope(UserEvents.AUTH_INVITATION_ACCEPTED, tenantId, cashier,
+                new UserEvents.InvitationAccepted(cashier, tenantId, Instant.now())));
+        RequestPostProcessor service = TestSupport.service("internal.write");
+
+        mvc.perform(validate(service, tenantId, cashier, shop1, "invoice:create"))
+                .andExpect(jsonPath("$.data.allowed").value(true));
+        mvc.perform(validate(service, tenantId, cashier, shop2, null))
+                .andExpect(jsonPath("$.data.allowed").value(false))
+                .andExpect(jsonPath("$.data.reason").value("SHOP_ACCESS_DENIED"));
+        mvc.perform(validate(service, tenantId, cashier, shop1, "payment:refund"))
+                .andExpect(jsonPath("$.data.reason").value("PERMISSION_DENIED"));
+        mvc.perform(validate(service, tenantId, ownerId, shop2, "user:manage"))
+                .andExpect(jsonPath("$.data.allowed").value(true));
+        mvc.perform(validate(service, UUID.randomUUID().toString(), cashier, shop1, null))
+                .andExpect(jsonPath("$.data.allowed").value(false))
+                .andExpect(jsonPath("$.data.reason").value("USER_NOT_IN_TENANT"));
+        mvc.perform(setStatus(cashier, "DISABLED", owner()));
+        mvc.perform(validate(service, tenantId, cashier, shop1, null))
+                .andExpect(jsonPath("$.data.reason").value("USER_DISABLED"));
+        mvc.perform(validate(owner(), tenantId, cashier, shop1, null)).andExpect(status().isForbidden());
+    }
+
+    private org.springframework.test.web.servlet.RequestBuilder validate(RequestPostProcessor as, String tenant, String userId,
+                                                                          String shopId, String permission) {
+        return post("/internal/v1/users/access/validate").with(as).header("X-Tenant-Id", tenant)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"userId\":\"" + userId + "\",\"shopId\":\"" + shopId + "\""
+                        + (permission == null ? "" : ",\"permission\":\"" + permission + "\"") + "}");
     }
 }

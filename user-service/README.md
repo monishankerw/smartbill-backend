@@ -6,28 +6,22 @@ events.
 
 ## API
 
-| Method | Path | Who | Purpose |
-|---|---|---|---|
-| GET | `/api/v1/users?q&role&status&page&size` | `user:manage` | Owners see every staff member; managers see people sharing one of their shops |
-| GET | `/api/v1/users/me` | any user | Own staff profile |
-| GET | `/api/v1/users/{id}` | any user | Self, or staff visible to the caller (otherwise **404**) |
-| POST | `/api/v1/users` | `user:manage` | Invite: `{name, email, phone, role \| roles, shopId \| shopIds}` → status `INVITED` |
-| PATCH | `/api/v1/users/{id}` | self (name, phone) or `user:manage` | Roles, shops, `active` |
-| DELETE | `/api/v1/users/{id}` | `user:manage` | Deactivate. The auth service revokes their sessions |
-| POST | `/api/v1/users/{id}/activate` | `user:manage` | Reactivate |
-| POST | `/api/v1/users/{id}/resend-invitation` | `user:manage` | Re-issue the invitation link |
-| GET | `/api/v1/roles` | any user | Roles, their default permissions and `assignableByYou` |
+Endpoints, access rules and status are listed in [`API_CONTRACT.md`](../API_CONTRACT.md) (User Service
+section). In brief:
 
-**Rules** (`StaffPolicy`):
+- **Staff:** `/api/v1/users` (invite, list, get, `PUT`, `PATCH /{id}/status`, `/me`, `PUT /me`),
+  `/{id}/shops` and `/{id}/roles` (GET/PUT).
+- **Roles:** `/api/v1/roles`.
+  - System roles: ID = name, read-only.
+  - Tenant custom roles: ID = UUID, owner-managed, only tenant permissions. Deleting one is allowed
+    only while nobody holds it.
+- **Permissions:** `/api/v1/permissions`, the permission catalogue.
+- **Internal:** `POST /internal/v1/users/access/validate` gives a fresh check of status, shop and
+  permission for other services, because tokens can be up to 15 minutes old.
 
-- Owners assign MANAGER, CASHIER, ACCOUNTANT and INVENTORY_MANAGER.
-- Managers assign only CASHIER and INVENTORY_MANAGER, only within their own shops, and only to staff
-  already inside that reach.
-- Nobody changes their own access.
-- Owner accounts are never managed here.
-- Shops must be active shops of the tenant, checked against a local read model of shop events.
-- E-mails are unique per tenant. Global uniqueness is enforced by the auth service, which reports
-  `EMAIL_TAKEN` back, and the staff member's status becomes `INVITE_FAILED`.
+A staff member's token permissions are the defaults of their system roles plus the permissions of
+their custom roles. Custom-role permissions travel to the auth service in `user.access-changed`
+(`customPermissions`); changing a role's permissions re-publishes access for everyone holding it.
 
 ## Events
 
@@ -43,7 +37,8 @@ and dead-letter to `<topic>.user-service.DLT`.
 
 ## Tests
 
-`UserServiceIntegrationTest` (9 tests) covers:
+`UserServiceIntegrationTest` (12 tests), plus `CatalogContractTest` which checks every catalog endpoint's
+method and path. Together they cover:
 
 - event ordering;
 - invitations;
@@ -53,4 +48,7 @@ and dead-letter to `<topic>.user-service.DLT`.
 - shop deactivation;
 - self-service limits;
 - cross-tenant isolation;
-- the role catalogue.
+- the role catalogue;
+- custom roles;
+- shop and role assignment endpoints;
+- internal access validation.

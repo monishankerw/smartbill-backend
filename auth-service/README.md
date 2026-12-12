@@ -5,23 +5,22 @@ tokens that the gateway and every service verify through the JWKS at `/oauth2/jw
 Authorization Server for the JWKS, the server metadata and service-to-service `client_credentials`
 tokens.
 
-## API (`/api/v1/auth`, every response is an `ApiResponse`)
+## API
 
-| Method | Path | Auth | Purpose |
-|---|---|---|---|
-| POST | `/register` | public | Sign up a business owner. Creates the account (role `SHOP_OWNER`) and a new tenant ID, emits `auth.user-registered`, returns a session. **201** |
-| POST | `/login` | public | E-mail + password (+ `remember`) → session |
-| POST | `/refresh` | public | Rotate a refresh token → new session |
-| POST | `/logout` | public (refresh token) | Revoke that session. Idempotent |
-| POST | `/logout-all` | bearer | Revoke every session of the user |
-| POST | `/forgot-password` | public | Send an OTP. Always **202**, so it does not reveal whether an account exists |
-| POST | `/verify-otp` | public | OTP → single-use `resetToken` (10 min) |
-| POST | `/reset-password` | public | `email` + `resetToken` + `password`. Signs out all sessions |
-| POST | `/change-password` | bearer | `currentPassword` + `newPassword`. Signs out all sessions |
-| GET | `/me` | bearer | Profile |
-| POST | `/accept-invitation` | public | Invited staff: `{token, password}` → session |
-| POST | `/oauth2/token` | client Basic | `client_credentials` for internal services |
-| GET | `/oauth2/jwks`, `/.well-known/oauth-authorization-server` | public | Keys and metadata |
+Endpoints and status are listed in [`API_CONTRACT.md`](../API_CONTRACT.md) (Auth Service section and
+internal endpoints). All 14 catalog endpoints are implemented:
+
+- `register`, `login`, `logout`, `refresh`, `forgot-password`, `verify-otp`, `reset-password`, `change-password`;
+- `send-otp`, `verify-email` and `verify-mobile` (the signed-in user's own e-mail or mobile);
+- `me`;
+- `GET /sessions` (one entry per refresh-token family, flagged `current` from the token's `sid` claim)
+  and `DELETE /sessions/{id}`.
+
+There are also extensions: `accept-invitation` and `logout-all`. The internal endpoints
+`POST /internal/v1/auth/accounts` and `/accounts/{id}/revoke-sessions` need a service token and take
+the tenant from `X-Tenant-Id`.
+
+**Deviation (security):** `reset-password` requires the single-use `resetToken` returned by `verify-otp`.
 
 A session (register, login and refresh) returns:
 
@@ -33,8 +32,9 @@ A session (register, login and refresh) returns:
 ```
 
 Access-token claims are `iss`, `sub` (user ID), `aud` (`smartbill-api`), `exp`, `iat`, `nbf`, `jti`,
-`tenant_id`, `roles`, `permissions` (defaults per role in `RolePermissions`), `shop_ids`, `email`
-and `name`.
+`sid` (session), `tenant_id`, `roles`, `permissions` (role defaults plus custom-role permissions),
+`shop_ids`, `email` and `name`. At registration the auth service also chooses the primary shop's ID
+(`primaryShopId` in the event), so the owner's first token already grants that shop.
 
 ## Security design
 
@@ -122,10 +122,11 @@ Server store). A scheduled job purges expired tokens hourly.
 
 `../mvnw -pl auth-service -am verify`:
 
-- `AuthApiIntegrationTest` (20 tests) and `StaffAccountIntegrationTest` (6 tests): H2 in MySQL mode, with the real Flyway migrations and
+- `AuthApiIntegrationTest` (20 tests), `StaffAccountIntegrationTest` (7), `CatalogEndpointsIntegrationTest` (5)
+  and `CatalogContractTest` (every catalog endpoint is mapped): H2 in MySQL mode, with the real Flyway migrations and
   Hibernate schema validation.
 - `RefreshTokenConcurrencyTest`.
 - `UnitTests` (17).
 - `AuthMySqlContainerTest`: real MySQL 8.4 via Testcontainers; skipped when Docker is not available.
 
-Postman: `postman/SmartBill-Auth.postman_collection.json`.
+Postman: the consolidated `../postman/SmartBill.postman_collection.json`.

@@ -138,8 +138,8 @@ public class GlobalExceptionHandler {
     private ResponseEntity<ApiResponse<Void>> build(ErrorCode code, String message, List<FieldErrorDetail> details,
                                                     HttpServletRequest request) {
         Object attribute = request.getAttribute(CorrelationIdUtils.REQUEST_ATTRIBUTE);
-        String correlationId = attribute != null ? attribute.toString() : CorrelationIdUtils.currentOrNull();
-        return ResponseEntity.status(code.status()).body(ApiResponse.error(code, message, details, correlationId));
+        String requestId = attribute != null ? attribute.toString() : CorrelationIdUtils.currentOrNull();
+        return ResponseEntity.status(code.status()).body(ApiResponse.error(code, message, details, requestId));
     }
 
     private static List<FieldErrorDetail> concat(List<FieldErrorDetail> a, List<FieldErrorDetail> b) {

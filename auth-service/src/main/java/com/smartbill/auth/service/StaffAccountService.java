@@ -62,10 +62,36 @@ public class StaffAccountService {
         this.properties = properties;
     }
 
+    /** Result of provisioning a staff login. */
+    public enum ProvisionOutcome {
+        /** New INVITED account and invitation link. */
+        CREATED,
+        /** Account was still INVITED: access updated and a fresh link issued (the old one revoked). */
+        REISSUED,
+        /** The person already has a login; nothing changed. */
+        ALREADY_ACTIVE,
+        /** The e-mail belongs to another account; nothing created. */
+        EMAIL_TAKEN
+    }
+
+    /** Event path ({@code user.staff-invited}): an e-mail clash is reported back with {@code auth.credential-rejected}. */
     @Transactional
     public void onStaffInvited(AuthEvents.StaffInvited event) {
+        ProvisionOutcome outcome = provision(event);
+        if (outcome == ProvisionOutcome.EMAIL_TAKEN) {
+            outbox.publish(properties.getTopics().getCredentials(), AuthEvents.AGGREGATE_USER, event.userId(),
+                    AuthEvents.CREDENTIAL_REJECTED, 1, event.tenantId(),
+                    new AuthEvents.CredentialRejected(event.userId(), event.tenantId(), "EMAIL_TAKEN",
+                            DateTimeUtils.nowUtc()));
+        }
+    }
+
+    /** Creates (or re-invites) the login of a staff member; shared by the event and the internal API. */
+    @Transactional
+    public ProvisionOutcome provision(AuthEvents.StaffInvited event) {
         UUID userId = uuid(event.userId());
-        Set<SmartBillRole> roles = staffRoles(event.roles());
+        Set<String> permissions = customPermissions(event.customPermissions());
+        Set<SmartBillRole> roles = staffRoles(event.roles(), !permissions.isEmpty());
         Set<String> shops = new LinkedHashSet<>(event.shopIds() == null ? List.of() : event.shopIds());
         String email = InputNormalizer.email(event.email());
         Instant now = DateTimeUtils.nowUtc();
@@ -75,23 +101,34 @@ public class StaffAccountService {
             requireSameTenant(existing, event.tenantId());
             if (existing.getStatus() == UserStatus.INVITED) {
                 existing.replaceAccess(roles, shops);
+                existing.replaceExtraPermissions(permissions);
                 issueInvitation(existing, now);
-            } else {
-                log.info("Ignoring invitation for user {} who already has a login ({})", userId, existing.getStatus());
+                return ProvisionOutcome.REISSUED;
             }
-            return;
+            log.info("Ignoring invitation for user {} who already has a login ({})", userId, existing.getStatus());
+            return ProvisionOutcome.ALREADY_ACTIVE;
         }
         if (users.existsByEmail(email)) {
             log.info("Rejecting invitation {}: e-mail already used by another account", userId);
-            outbox.publish(properties.getTopics().getCredentials(), AuthEvents.AGGREGATE_USER, userId.toString(),
-                    AuthEvents.CREDENTIAL_REJECTED, 1, event.tenantId(),
-                    new AuthEvents.CredentialRejected(userId.toString(), event.tenantId(), "EMAIL_TAKEN", now));
-            return;
+            return ProvisionOutcome.EMAIL_TAKEN;
         }
         UserAccount account = UserAccount.invited(userId, event.tenantId(), email, event.phone(), event.name(),
                 passwordEncoder.encode(SecureTokens.newOpaqueToken()), roles, shops, now);
+        account.replaceExtraPermissions(permissions);
         users.saveAndFlush(account);
         issueInvitation(account, now);
+        return ProvisionOutcome.CREATED;
+    }
+
+    /** Internal API: ends every session of a user of the calling tenant. */
+    @Transactional
+    public int revokeSessions(UUID userId, String tenantId) {
+        UserAccount account = users.findById(userId)
+                .orElseThrow(() -> new com.smartbill.common.exception.ResourceNotFoundException("Account", userId));
+        if (tenantId == null || !tenantId.equals(account.getTenantId())) {
+            throw new com.smartbill.common.exception.ResourceNotFoundException("Account", userId);
+        }
+        return tokenService.revokeAll(userId, RevocationReason.ACCOUNT_DISABLED);
     }
 
     @Transactional
@@ -104,16 +141,19 @@ public class StaffAccountService {
         }
         requireSameTenant(account, event.tenantId());
         Set<SmartBillRole> requested = parseRoles(event.roles());
+        Set<String> permissions = customPermissions(event.customPermissions());
         Set<SmartBillRole> roles;
         if (account.getRoles().contains(SmartBillRole.SHOP_OWNER)) {
             if (!requested.equals(EnumSet.of(SmartBillRole.SHOP_OWNER))) {
                 throw new MalformedEventException("An owner's roles cannot be changed by events");
             }
             roles = requested;
+            permissions = Set.of();
         } else {
-            roles = staffRoles(event.roles());
+            roles = staffRoles(event.roles(), !permissions.isEmpty());
         }
         account.replaceAccess(roles, new LinkedHashSet<>(event.shopIds() == null ? List.of() : event.shopIds()));
+        account.replaceExtraPermissions(permissions);
         boolean wasEnabled = account.getStatus() != UserStatus.DISABLED;
         account.setEnabled(event.active());
         if (wasEnabled && !event.active()) {
@@ -154,13 +194,26 @@ public class StaffAccountService {
                         account.getEmail(), token, expiresAt));
     }
 
-    /** Roles an event may grant to staff: never SUPER_ADMIN or SHOP_OWNER, and at least one. */
-    private static Set<SmartBillRole> staffRoles(List<String> names) {
+    /**
+     * Roles an event may grant to staff: never SUPER_ADMIN or SHOP_OWNER. A staff member needs at
+     * least one system role unless a custom role gives them permissions.
+     */
+    private static Set<SmartBillRole> staffRoles(List<String> names, boolean hasCustomPermissions) {
         Set<SmartBillRole> roles = parseRoles(names);
-        if (roles.isEmpty() || roles.contains(SmartBillRole.SUPER_ADMIN) || roles.contains(SmartBillRole.SHOP_OWNER)) {
+        if ((roles.isEmpty() && !hasCustomPermissions) || roles.contains(SmartBillRole.SUPER_ADMIN)
+                || roles.contains(SmartBillRole.SHOP_OWNER)) {
             throw new MalformedEventException("Staff events may only grant staff roles: " + names);
         }
         return roles;
+    }
+
+    /** Custom-role permissions must be tenant permissions; platform permissions can never be granted. */
+    private static Set<String> customPermissions(List<String> names) {
+        Set<String> permissions = new java.util.TreeSet<>(names == null ? List.of() : names);
+        if (!com.smartbill.common.security.RolePermissions.ALL.containsAll(permissions)) {
+            throw new MalformedEventException("Unknown or non-grantable permissions: " + permissions);
+        }
+        return permissions;
     }
 
     private static Set<SmartBillRole> parseRoles(List<String> names) {

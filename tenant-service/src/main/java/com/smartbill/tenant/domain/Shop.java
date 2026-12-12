@@ -56,6 +56,12 @@ public class Shop extends TenantEntity {
     protected Shop() {
     }
 
+    /** The primary shop created at registration uses the ID the auth service already put in the owner's token. */
+    public Shop(java.util.UUID id, String name, String code, boolean primary) {
+        this(name, code, primary);
+        assignId(id);
+    }
+
     public Shop(String name, String code, boolean primary) {
         this.name = name;
         this.code = code;

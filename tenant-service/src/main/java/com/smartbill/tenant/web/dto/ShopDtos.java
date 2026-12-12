@@ -28,17 +28,31 @@ public final class ShopDtos {
             @Size(max = 120) String managerName) {
     }
 
-    /** Partial update: null fields keep their current value; an empty string clears an optional field. */
-    public record ShopPatchRequest(
-            @Size(min = 1, max = 150) String name,
-            @Pattern(regexp = "^$|^\\d{2}[A-Z]{5}\\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$", message = "must be a valid GSTIN") String gstin,
-            @Size(max = 20) String phone,
-            @Email @Size(max = 254) String email,
-            @Size(max = 500) String address,
-            @Size(max = 100) String city,
-            @Size(max = 100) String state,
-            @Pattern(regexp = "^$|^[1-9]\\d{5}$", message = "must be a 6-digit PIN code") String pincode,
-            @Size(max = 120) String managerName) {
+    /** {@code PATCH /shops/{id}/status}. */
+    public record ShopStatusRequest(@jakarta.validation.constraints.NotBlank
+                                    @Pattern(regexp = "ACTIVE|INACTIVE") String status) {
+    }
+
+    /** {@code GET /shops/{id}/profile}: what an invoice or receipt prints for this shop. */
+    public record ShopProfile(
+            String shopId,
+            String tenantId,
+            String shopName,
+            String shopCode,
+            String businessName,
+            String legalName,
+            String gstin,
+            String pan,
+            String phone,
+            String email,
+            String address,
+            String city,
+            String state,
+            String stateCode,
+            String pincode,
+            String logoDataUrl,
+            @JsonProperty("isPrimary") boolean isPrimary,
+            boolean active) {
     }
 
     public record ShopResponse(
@@ -56,6 +70,7 @@ public final class ShopDtos {
             String managerName,
             @JsonProperty("isPrimary") boolean isPrimary,
             boolean active,
+            String tenantId,
             Instant createdAt,
             Instant updatedAt) {
 
@@ -63,7 +78,7 @@ public final class ShopDtos {
             return new ShopResponse(shop.getId().toString(), shop.getName(), shop.getCode(), shop.getGstin(),
                     shop.getPhone(), shop.getEmail(), shop.getAddress(), shop.getCity(), shop.getState(),
                     shop.getStateCode(), shop.getPincode(), shop.getManagerName(), shop.isPrimary(), shop.isActive(),
-                    shop.getCreatedAt(), shop.getUpdatedAt());
+                    shop.getTenantId(), shop.getCreatedAt(), shop.getUpdatedAt());
         }
     }
 }

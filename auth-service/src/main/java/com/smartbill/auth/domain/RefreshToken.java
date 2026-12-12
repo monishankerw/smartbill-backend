@@ -144,6 +144,14 @@ public class RefreshToken {
         return revokeReason;
     }
 
+    public String getCreatedIp() {
+        return createdIp;
+    }
+
+    public String getUserAgent() {
+        return userAgent;
+    }
+
     public UUID getReplacedBy() {
         return replacedBy;
     }

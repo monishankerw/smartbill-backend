@@ -39,11 +39,14 @@ public class AccessSyncService {
     private final StaffMemberRepository staff;
     private final KnownShopRepository shops;
     private final StaffEventPublisher events;
+    private final RoleService roles;
 
-    public AccessSyncService(StaffMemberRepository staff, KnownShopRepository shops, StaffEventPublisher events) {
+    public AccessSyncService(StaffMemberRepository staff, KnownShopRepository shops, StaffEventPublisher events,
+                             RoleService roles) {
         this.staff = staff;
         this.shops = shops;
         this.events = events;
+        this.roles = roles;
     }
 
     @Transactional
@@ -54,12 +57,16 @@ public class AccessSyncService {
             return;
         }
         Set<String> activeShops = shops.findByActiveTrue().stream().map(s -> s.getId().toString())
-                .collect(Collectors.toSet());
+                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+        if (event.primaryShopId() != null) {
+            // Already in the owner's token from registration; keep it even before the shop event arrives.
+            activeShops.add(event.primaryShopId());
+        }
         StaffMember owner = new StaffMember(ownerId, event.name(), ContactFormats.email(event.email()), event.phone(),
                 StaffStatus.ACTIVE, Set.of(SmartBillRole.SHOP_OWNER), activeShops, null);
         staff.save(owner);
         if (!activeShops.isEmpty()) {
-            events.accessChanged(owner);
+            events.accessChanged(owner, Set.of());
         }
         log.info("Created owner staff record {} for tenant {}", ownerId, event.tenantId());
     }
@@ -76,13 +83,13 @@ public class AccessSyncService {
         if (event.active() && !wasActive) {
             for (StaffMember owner : staff.findByRole(SmartBillRole.SHOP_OWNER)) {
                 if (owner.addShop(event.shopId())) {
-                    events.accessChanged(owner);
+                    events.accessChanged(owner, Set.of());
                 }
             }
         } else if (!event.active() && wasActive) {
             for (StaffMember member : staff.findByShop(event.shopId())) {
                 member.removeShop(event.shopId());
-                events.accessChanged(member);
+                events.accessChanged(member, roles.rolesOf(member).customPermissions());
             }
         }
     }

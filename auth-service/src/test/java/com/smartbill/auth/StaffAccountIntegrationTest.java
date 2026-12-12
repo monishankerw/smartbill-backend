@@ -76,12 +76,12 @@ class StaffAccountIntegrationTest {
 
     private String invite(String userId, String email, List<String> roles, List<String> shops) {
         return deliver(AuthEvents.STAFF_INVITED, userId, new AuthEvents.StaffInvited(userId, tenantId, "Ravi Kumar",
-                email, "+919811111111", roles, shops, ownerId, Instant.now()));
+                email, "+919811111111", roles, shops, List.of(), ownerId, Instant.now()));
     }
 
     private void accessChanged(String userId, List<String> roles, List<String> shops, boolean active) {
         deliver(AuthEvents.ACCESS_CHANGED, userId,
-                new AuthEvents.AccessChanged(userId, tenantId, roles, shops, active, Instant.now()));
+                new AuthEvents.AccessChanged(userId, tenantId, roles, shops, List.of(), active, Instant.now()));
     }
 
     private JsonNode lastOutbox(String userId, String eventType) throws Exception {
@@ -182,6 +182,24 @@ class StaffAccountIntegrationTest {
     }
 
     @Test
+    void customRolePermissionsReachTokensButPlatformPermissionsAreRefused() throws Exception {
+        String userId = UUID.randomUUID().toString();
+        String email = AuthTestSupport.uniqueEmail();
+        deliver(AuthEvents.STAFF_INVITED, userId, new AuthEvents.StaffInvited(userId, tenantId, "Store Auditor", email,
+                null, List.of(), List.of(shop1), List.of("report:read", "audit:read"), ownerId, Instant.now()));
+        MvcResult session = mvc.perform(json("/api/v1/auth/accept-invitation",
+                "{\"token\":\"" + invitationToken(userId) + "\",\"password\":\"" + NEW_PASSWORD + "\"}"))
+                .andExpect(status().isOk()).andReturn();
+        String token = read(session, "$.data.token");
+        assertThat(claimList(token, "roles")).isEmpty();
+        assertThat(claimList(token, "permissions")).containsExactly("audit:read", "report:read");
+
+        assertThatThrownBy(() -> deliver(AuthEvents.ACCESS_CHANGED, userId, new AuthEvents.AccessChanged(userId, tenantId,
+                List.of(), List.of(shop1), List.of("platform:admin"), true, Instant.now())))
+                .isInstanceOf(MalformedEventException.class);
+    }
+
+    @Test
     void ownerTokensPickUpShopsCreatedLater() throws Exception {
         accessChanged(ownerId, List.of("SHOP_OWNER"), List.of(shop1, shop2), true);
         MvcResult login = mvc.perform(json("/api/v1/auth/login", loginBody(ownerEmail, AuthTestSupport.PASSWORD, false)))
@@ -206,7 +224,7 @@ class StaffAccountIntegrationTest {
                 .isInstanceOf(MalformedEventException.class);
         String otherTenant = UUID.randomUUID().toString();
         assertThatThrownBy(() -> deliver(AuthEvents.ACCESS_CHANGED, staff, new AuthEvents.AccessChanged(staff,
-                otherTenant, List.of("CASHIER"), List.of(shop1), true, Instant.now())))
+                otherTenant, List.of("CASHIER"), List.of(shop1), List.of(), true, Instant.now())))
                 .isInstanceOf(MalformedEventException.class);
         assertThat(jdbc.queryForList("select role from auth_user_roles where user_id = ?", String.class, staff))
                 .containsExactly("CASHIER");

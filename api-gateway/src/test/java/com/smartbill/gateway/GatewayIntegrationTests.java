@@ -44,6 +44,7 @@ class GatewayIntegrationTests {
     private static final DisposableServer AUTH = TestBackends.start("auth-service");
     private static final DisposableServer PRODUCT = TestBackends.start("product-service");
     private static final DisposableServer BILLING = TestBackends.start("billing-service");
+    private static final DisposableServer PAYMENT = TestBackends.start("payment-service");
 
     private static final List<String> BUSINESS_SERVICES = List.of("auth-service", "tenant-service", "user-service",
             "product-service", "inventory-service", "billing-service", "customer-service", "supplier-service",
@@ -60,6 +61,8 @@ class GatewayIntegrationTests {
                 () -> "http://127.0.0.1:" + PRODUCT.port());
         registry.add("spring.cloud.discovery.client.simple.instances.billing-service[0].uri",
                 () -> "http://127.0.0.1:" + BILLING.port());
+        registry.add("spring.cloud.discovery.client.simple.instances.payment-service[0].uri",
+                () -> "http://127.0.0.1:" + PAYMENT.port());
     }
 
     @AfterAll
@@ -67,6 +70,7 @@ class GatewayIntegrationTests {
         AUTH.disposeNow();
         PRODUCT.disposeNow();
         BILLING.disposeNow();
+        PAYMENT.disposeNow();
     }
 
     /** Denies one specific user so the 429 path can be tested without Redis. */
@@ -125,13 +129,49 @@ class GatewayIntegrationTests {
     // ---- routing -------------------------------------------------------------------------------
 
     @Test
-    void definesOneLoadBalancedRoutePerBusinessService() {
+    void definesOneLoadBalancedRoutePerBusinessServicePlusWebhookRoutes() {
         List<Route> routes = routeLocator.getRoutes().collectList().block();
-        assertThat(routes).extracting(Route::getId).containsExactlyInAnyOrderElementsOf(BUSINESS_SERVICES);
-        assertThat(routes).allSatisfy(route -> {
-            assertThat(route.getUri().getScheme()).isEqualTo("lb");
-            assertThat(route.getUri().getHost()).isEqualTo(route.getId());
-        });
+        assertThat(routes).extracting(Route::getId).containsAll(BUSINESS_SERVICES)
+                .contains("payment-webhooks", "notification-webhooks").hasSize(BUSINESS_SERVICES.size() + 2);
+        assertThat(routes).allSatisfy(route -> assertThat(route.getUri().getScheme()).isEqualTo("lb"));
+        assertThat(routes).filteredOn(route -> BUSINESS_SERVICES.contains(route.getId()))
+                .allSatisfy(route -> assertThat(route.getUri().getHost()).isEqualTo(route.getId()));
+    }
+
+    @Test
+    void settingsKeysAreRoutedToTheServiceThatOwnsThem() {
+        client.get().uri("/api/v1/settings/payment")
+                .header(HttpHeaders.AUTHORIZATION, bearer(TestBackends.token("user-1")))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody().jsonPath("$.service").isEqualTo("payment-service");
+        client.get().uri("/api/v1/settings/everything")
+                .header(HttpHeaders.AUTHORIZATION, bearer(TestBackends.token("user-1")))
+                .exchange()
+                .expectStatus().isNotFound()
+                .expectBody().jsonPath("$.errorCode").isEqualTo("ROUTE_NOT_FOUND");
+    }
+
+    @Test
+    void internalApisAreNeverReachableThroughTheGateway() {
+        for (String path : List.of("/internal/v1/tenants", "/internal/v1/auth/accounts", "/internal/v1/shops/1")) {
+            client.post().uri(path)
+                    .header(HttpHeaders.AUTHORIZATION, bearer(TestBackends.token("user-1")))
+                    .contentType(MediaType.APPLICATION_JSON).bodyValue("{}")
+                    .exchange()
+                    .expectStatus().isForbidden();
+        }
+    }
+
+    @Test
+    void providerWebhooksNeedNoJwtAndReachTheirService() {
+        client.post().uri("/webhooks/v1/payments/razorpay")
+                .contentType(MediaType.APPLICATION_JSON).bodyValue("{\"event\":\"payment.captured\"}")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.service").isEqualTo("payment-service")
+                .jsonPath("$.path").isEqualTo("/webhooks/v1/payments/razorpay");
     }
 
     @Test
@@ -181,7 +221,7 @@ class GatewayIntegrationTests {
                 .expectBody()
                 .jsonPath("$.success").isEqualTo(false)
                 .jsonPath("$.errorCode").isEqualTo("SERVICE_UNAVAILABLE")
-                .jsonPath("$.correlationId").exists();
+                .jsonPath("$.requestId").exists();
     }
 
     @Test
@@ -201,7 +241,7 @@ class GatewayIntegrationTests {
                 .exchange()
                 .expectStatus().isUnauthorized()
                 .expectHeader().valueEquals(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
-                .expectHeader().exists("X-Correlation-Id")
+                .expectHeader().exists("X-Request-Id")
                 .expectBody()
                 .jsonPath("$.success").isEqualTo(false)
                 .jsonPath("$.errorCode").isEqualTo("UNAUTHORIZED");
@@ -274,28 +314,28 @@ class GatewayIntegrationTests {
     void validCorrelationIdIsPropagatedDownstreamAndEchoed() {
         client.get().uri("/api/v1/products")
                 .header(HttpHeaders.AUTHORIZATION, bearer(TestBackends.token("user-1")))
-                .header("X-Correlation-Id", "trace-abc-12345")
+                .header("X-Request-Id", "trace-abc-12345")
                 .exchange()
                 .expectStatus().isOk()
-                .expectHeader().valueEquals("X-Correlation-Id", "trace-abc-12345")
-                .expectBody().jsonPath("$.correlationId").isEqualTo("trace-abc-12345");
+                .expectHeader().valueEquals("X-Request-Id", "trace-abc-12345")
+                .expectBody().jsonPath("$.requestId").isEqualTo("trace-abc-12345");
     }
 
     @Test
     void missingOrUnsafeCorrelationIdIsReplacedWithGeneratedOne() {
         WebTestClient.ResponseSpec response = client.get().uri("/api/v1/products")
                 .header(HttpHeaders.AUTHORIZATION, bearer(TestBackends.token("user-1")))
-                .header("X-Correlation-Id", "<script>alert(1)</script>")
+                .header("X-Request-Id", "<script>alert(1)</script>")
                 .exchange()
                 .expectStatus().isOk();
-        String generated = response.returnResult(String.class).getResponseHeaders().getFirst("X-Correlation-Id");
+        String generated = response.returnResult(String.class).getResponseHeaders().getFirst("X-Request-Id");
         assertThat(generated).matches("[0-9a-f-]{36}");
-        assertThat(response.returnResult(String.class).getResponseHeaders().get("X-Correlation-Id")).hasSize(1);
+        assertThat(response.returnResult(String.class).getResponseHeaders().get("X-Request-Id")).hasSize(1);
 
         client.get().uri("/api/v1/products")
                 .header(HttpHeaders.AUTHORIZATION, bearer(TestBackends.token("user-1")))
                 .exchange()
-                .expectHeader().valueMatches("X-Correlation-Id", "[0-9a-f-]{36}");
+                .expectHeader().valueMatches("X-Request-Id", "[0-9a-f-]{36}");
     }
 
     // ---- CORS ----------------------------------------------------------------------------------
@@ -331,7 +371,7 @@ class GatewayIntegrationTests {
                 .expectStatus().isOk()
                 .expectHeader().valueEquals(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:4200")
                 .expectHeader().value(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
-                        exposed -> assertThat(exposed).contains("X-Correlation-Id"));
+                        exposed -> assertThat(exposed).contains("X-Request-Id"));
     }
 
     // ---- limits --------------------------------------------------------------------------------

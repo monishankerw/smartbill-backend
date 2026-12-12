@@ -11,9 +11,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
-
-/** {@code GET|PUT /api/v1/settings/{key}}: businessProfile, invoice, tax, payment, notifications. */
+/**
+ * {@code GET|PUT /api/v1/settings/{business|invoice|tax}}. The gateway routes only these three keys
+ * here; {@code /settings/payment} and {@code /settings/notifications} go to their own services.
+ */
 @RestController
 @RequestMapping("/api/v1/settings")
 public class SettingsController {
@@ -24,17 +25,12 @@ public class SettingsController {
         this.settings = settings;
     }
 
-    @GetMapping
-    public ApiResponse<Map<String, Object>> all() {
-        return ApiResponse.success(settings.getAll());
-    }
-
-    @GetMapping("/{key}")
+    @GetMapping("/{key:business|invoice|tax}")
     public ApiResponse<Object> get(@PathVariable String key) {
         return ApiResponse.success(settings.get(key));
     }
 
-    @PutMapping("/{key}")
+    @PutMapping("/{key:business|invoice|tax}")
     @PreAuthorize("hasAuthority('settings:manage')")
     public ApiResponse<Object> put(@PathVariable String key, @RequestBody JsonNode body) {
         return ApiResponse.success(settings.put(key, body), "Settings saved");

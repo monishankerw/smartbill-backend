@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Sends outbox rows to Kafka with the envelope JSON as value, the aggregate ID as key and
- * {@code eventId}, {@code eventType}, {@code tenantId} and {@code X-Correlation-Id} as headers.
+ * {@code eventId}, {@code eventType}, {@code tenantId} and {@code X-Request-Id} as headers.
  */
 public class KafkaOutboxMessageSender implements OutboxMessageSender {
 
@@ -28,7 +28,7 @@ public class KafkaOutboxMessageSender implements OutboxMessageSender {
         header(record, "eventId", event.getId().toString());
         header(record, "eventType", event.getEventType());
         header(record, "tenantId", event.getTenantId());
-        header(record, "X-Correlation-Id", event.getCorrelationId());
+        header(record, "X-Request-Id", event.getCorrelationId());
         kafkaTemplate.send(record).get(sendTimeout.toMillis(), TimeUnit.MILLISECONDS);
     }
 

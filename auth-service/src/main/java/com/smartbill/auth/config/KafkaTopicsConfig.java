@@ -24,6 +24,8 @@ public class KafkaTopicsConfig {
                 // Invitation links inside: keep for 7 days (the link lifetime) only.
                 topic(topics.getInvitations(), topics, "604800000"),
                 topic(topics.getCredentials(), topics, null),
+                // OTPs inside: keep for one day only.
+                topic(topics.getOtp(), topics, "86400000"),
                 TopicBuilder.name(com.smartbill.common.messaging.DeadLetterTopics.of(topics.getStaff(), app))
                         .partitions(1).replicas(topics.getReplicationFactor()).build());
     }

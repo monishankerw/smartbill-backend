@@ -21,16 +21,17 @@ public final class UserEvents {
 
     /** Ask the auth service to create a login and e-mail an invitation. */
     public record StaffInvited(String userId, String tenantId, String name, String email, String phone,
-                               List<String> roles, List<String> shopIds, String invitedBy, Instant invitedAt) {
+                               List<String> roles, List<String> shopIds, List<String> customPermissions,
+                               String invitedBy, Instant invitedAt) {
     }
 
     /** The complete access of a user after a change; the auth service puts it into future tokens. */
     public record AccessChanged(String userId, String tenantId, List<String> roles, List<String> shopIds,
-                                boolean active, Instant changedAt) {
+                                List<String> customPermissions, boolean active, Instant changedAt) {
     }
 
     public record UserRegistered(String userId, String tenantId, String name, String email, String phone,
-                                 String businessName, String gstin, Instant registeredAt) {
+                                 String businessName, String gstin, String primaryShopId, Instant registeredAt) {
     }
 
     public record ShopChanged(String shopId, String tenantId, String name, String code, String gstin, String state,

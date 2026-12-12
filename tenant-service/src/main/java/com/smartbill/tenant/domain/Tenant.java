@@ -116,6 +116,10 @@ public class Tenant extends BaseEntity {
         return notBlank(address) && notBlank(city) && notBlank(state) && notBlank(pincode) && stateCode != null;
     }
 
+    public void changeStatus(TenantStatus status) {
+        this.status = status;
+    }
+
     public void completeOnboarding(Instant now) {
         onboardingStatus = OnboardingStatus.COMPLETED;
         onboardingCompletedAt = now;

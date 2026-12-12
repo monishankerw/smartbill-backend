@@ -46,6 +46,8 @@ public class SecurityConfig {
                 .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .authorizeExchange(exchanges -> {
+                    // Backend-to-backend APIs are never reachable through the public gateway.
+                    exchanges.pathMatchers("/internal/**").denyAll();
                     exchanges.pathMatchers(HttpMethod.OPTIONS).permitAll();
                     exchanges.pathMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll();
                     if (publicPaths.length > 0) {

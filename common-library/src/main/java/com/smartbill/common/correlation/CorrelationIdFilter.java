@@ -18,10 +18,10 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String correlationId = CorrelationIdUtils.resolve(request.getHeader(CorrelationIdUtils.HEADER));
-        MDC.put(CorrelationIdUtils.MDC_KEY, correlationId);
-        request.setAttribute(CorrelationIdUtils.REQUEST_ATTRIBUTE, correlationId);
-        response.setHeader(CorrelationIdUtils.HEADER, correlationId);
+        String requestId = CorrelationIdUtils.resolve(request.getHeader(CorrelationIdUtils.HEADER));
+        MDC.put(CorrelationIdUtils.MDC_KEY, requestId);
+        request.setAttribute(CorrelationIdUtils.REQUEST_ATTRIBUTE, requestId);
+        response.setHeader(CorrelationIdUtils.HEADER, requestId);
         try {
             chain.doFilter(request, response);
         } finally {

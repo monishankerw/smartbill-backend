@@ -24,22 +24,20 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Tenant-wide settings behind {@code /api/v1/settings/{key}}, matching the client's
- * {@code AppSettings}. {@code businessProfile} is stored on the tenant itself (it drives the GST
- * state code); the other sections are stored as validated JSON, with defaults until first saved.
+ * Tenant-wide settings behind {@code /api/v1/settings/business|invoice|tax}. {@code business} is
+ * stored on the tenant itself (it drives the GST state code); the other sections are stored as
+ * validated JSON, with defaults until first saved.
  */
 @Service
 public class SettingsService {
 
-    public static final String BUSINESS_PROFILE = "businessProfile";
+    public static final String BUSINESS_PROFILE = "business";
     private static final Map<String, Class<?>> SECTIONS = new LinkedHashMap<>();
 
     static {
         SECTIONS.put(BUSINESS_PROFILE, SettingsDtos.BusinessProfile.class);
         SECTIONS.put("invoice", SettingsDtos.InvoiceSettings.class);
         SECTIONS.put("tax", SettingsDtos.TaxSettings.class);
-        SECTIONS.put("payment", SettingsDtos.PaymentSettings.class);
-        SECTIONS.put("notifications", SettingsDtos.NotificationSettings.class);
     }
 
     private final TenantRepository tenants;
@@ -55,15 +53,6 @@ public class SettingsService {
         this.events = events;
         this.objectMapper = objectMapper;
         this.validator = validator;
-    }
-
-    @Transactional(readOnly = true)
-    public Map<String, Object> getAll() {
-        Map<String, Object> all = new LinkedHashMap<>();
-        for (String key : SECTIONS.keySet()) {
-            all.put(key, get(key));
-        }
-        return all;
     }
 
     @Transactional(readOnly = true)
@@ -96,9 +85,6 @@ public class SettingsService {
             }
             events.tenantProfile(tenant, TenantEvents.TENANT_PROFILE_UPDATED);
             return profileOf(tenant);
-        }
-        if (value instanceof SettingsDtos.PaymentSettings payment && !payment.enabledModes().contains(payment.defaultMode())) {
-            throw new ValidationException("defaultMode", "Default mode must be one of the enabled modes");
         }
         String json = write(value);
         settings.findByKey(key).ifPresentOrElse(existing -> existing.setValue(json),
@@ -135,9 +121,6 @@ public class SettingsService {
             case "invoice" -> new SettingsDtos.InvoiceSettings("INV", "POS", 1, 15, true, true, "",
                     "Thank you for your business!", "A4");
             case "tax" -> new SettingsDtos.TaxSettings(true, true, new BigDecimal("18"), "INTRA_STATE", false);
-            case "payment" -> new SettingsDtos.PaymentSettings(List.of("CASH", "UPI", "CARD"), "CASH", null, null, null,
-                    null, null);
-            case "notifications" -> new SettingsDtos.NotificationSettings(true, false, true, 3, false, false);
             default -> throw new IllegalArgumentException(key);
         };
     }
